@@ -840,7 +840,11 @@ function drawWarship(ctx, x, y, s, ship, time, aim, night) {
         const r = (sink > 0 ? 14 : 10) * (1 - u * 0.55);
         const fy = -20 - u * (sink > 0 ? 36 : 26);
         ctx.globalAlpha = (1 - u) * 0.95;
-        ctx.drawImage(SPRITES.fire, fx0 - r + Math.sin(time * 6 + k + i) * 2, fy - r, r * 2, r * 2);
+        const fl = SPRITES.flames[(k + i) % 4];
+        const sway = Math.sin(time * 6 + k + i) * 2;
+        ctx.drawImage(fl, fx0 - r * 0.6 + sway, fy - r * 1.5, r * 1.2, r * 2.4);
+        ctx.globalAlpha = (1 - u) * 0.35;
+        ctx.drawImage(SPRITES.fire, fx0 - r + sway, fy - r, r * 2, r * 2);
       }
     });
     ctx.restore();
@@ -918,7 +922,9 @@ function drawWarship(ctx, x, y, s, ship, time, aim, night) {
     for (let i = 0; i < 7; i++) {
       const ox = -L * 0.6 + i * L * 0.3 + Math.sin(time * 2 + i) * 4;
       const r = 10 + Math.sin(time * 8 + i * 1.7) * 3;
-      ctx.globalAlpha = 0.8 * fade;
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.drawImage(SPRITES.flames[i % 4], ox - r * 0.6, -r * 2.2, r * 1.2, r * 2.6);
+      ctx.globalAlpha = 0.3 * fade;
       ctx.drawImage(SPRITES.fire, ox - r, -r * 1.2, r * 2, r * 1.7);
     }
     ctx.restore();
@@ -1099,7 +1105,7 @@ function towTractor(ctx, x, y, t) {
 }
 
 // Allied carrier, bow pointing right. Flight deck top at y=-33. jetLx: where our jet sits.
-function drawCarrier(ctx, x, y, s, time, night, prog, jetLx) {
+function drawCarrier(ctx, x, y, s, time, night, prog, jetLx, launched = false) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
@@ -1295,7 +1301,11 @@ function drawCarrier(ctx, x, y, s, time, night, prog, jetLx) {
   drawCrew(ctx, -176, -35, '#9b6bff', 'stand', time);
   drawCrew(ctx, -136, -35, '#ff5a5a', 'kneel', time, true);
   drawCrew(ctx, -76, -35, '#f2f2f2', 'stand', time);
-  if (prog !== null) {
+  if (launched) {
+    // clear of the runway, cheering the jet off the bow
+    drawCrew(ctx, jetLx - 30, -35, '#ffd166', 'wave', time, true);
+    drawCrew(ctx, jetLx - 48, -35, '#59e39a', 'wave', time + 0.4);
+  } else if (prog !== null) {
     drawCrew(ctx, jetLx + 52, -35, '#ffd166', 'wave', time, true);
     drawCrew(ctx, jetLx + 30, -35, '#59e39a', prog > 0.7 ? 'point' : 'stand', time);
     if (prog < 0.6) drawCrew(ctx, jetLx - 2, -35, '#ff5a5a', 'kneel', time);
@@ -1476,6 +1486,8 @@ function drawSam(ctx, m, h) {
 
 // Soft shapes rendered once to offscreen canvases, then stamped every frame.
 let SPRITES = null;
+// Camera shake: big explosions add to it, it settles each frame.
+let SHAKE = 0;
 let RIM = 'rgba(255,200,144,0.55)';
 const CLOUD_DUSK = { shadow: '#6e4478', lit: '#ec9488', rim: '#ffd6ae' };
 const CLOUD_NIGHT = { shadow: '#121836', lit: '#263262', rim: '#56669e' };
@@ -1584,6 +1596,67 @@ function glowSprite(stops) {
   return c;
 }
 
+// A billowing cloud of smoke (or fire): many overlapping puffs, each lit from
+// the upper left and shaded underneath, with soft outer edges.
+function billowSprite(seed, dark, light, alpha) {
+  const S = 160;
+  const c = makeCanvas(S, S), g = c.getContext('2d');
+  const n = 18;
+  for (let i = 0; i < n; i++) {
+    const a = hash(seed, i * 3 + 1) * TAU, d = Math.sqrt(hash(seed, i * 3 + 2)) * S * 0.21;
+    const x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d * 0.85;
+    const r = S * (0.1 + hash(seed, i * 3 + 3) * 0.13);
+    const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.42, r * 0.05, x, y, r);
+    gr.addColorStop(0, mix(light, light, 0, alpha));
+    gr.addColorStop(0.45, mix(dark, light, 0.45, alpha * 0.92));
+    gr.addColorStop(0.85, mix(dark, dark, 0, alpha * 0.6));
+    gr.addColorStop(1, mix(dark, dark, 0, 0));
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+  g.globalCompositeOperation = 'destination-in';
+  const edge = g.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S / 2);
+  edge.addColorStop(0, 'rgba(0,0,0,1)');
+  edge.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+// A single licking flame: wide hot base, tapering, leaning tip; white-yellow core.
+function flameSprite(seed) {
+  const W = 64, H = 128;
+  const c = makeCanvas(W, H), g = c.getContext('2d');
+  try { g.filter = 'blur(2.5px)'; } catch {}
+  const lean = (hash(seed, 1) - 0.5) * W * 0.3;
+  const shape = (cx, base, wid, hgt, ln) => {
+    g.beginPath();
+    g.moveTo(cx - wid, base);
+    g.bezierCurveTo(cx - wid * 1.15, base - hgt * 0.45, cx - wid * 0.25 + ln * 0.5, base - hgt * 0.72, cx + ln, base - hgt);
+    g.bezierCurveTo(cx + wid * 0.55 + ln * 0.4, base - hgt * 0.62, cx + wid * 1.15, base - hgt * 0.4, cx + wid, base);
+    g.quadraticCurveTo(cx, base + wid * 0.7, cx - wid, base);
+    g.closePath();
+  };
+  const base = H * 0.86;
+  const og = g.createLinearGradient(0, base, 0, base - H * 0.8);
+  og.addColorStop(0, 'rgba(255,190,70,1)');
+  og.addColorStop(0.35, 'rgba(255,120,24,0.95)');
+  og.addColorStop(0.75, 'rgba(210,50,12,0.55)');
+  og.addColorStop(1, 'rgba(150,20,8,0)');
+  g.fillStyle = og;
+  shape(W / 2, base, W * 0.36, H * 0.8, lean);
+  g.fill();
+  const ig = g.createLinearGradient(0, base, 0, base - H * 0.5);
+  ig.addColorStop(0, 'rgba(255,255,235,1)');
+  ig.addColorStop(0.5, 'rgba(255,230,140,0.9)');
+  ig.addColorStop(1, 'rgba(255,190,80,0)');
+  g.fillStyle = ig;
+  shape(W / 2 + lean * 0.1, base, W * 0.18, H * 0.48, lean * 0.5);
+  g.fill();
+  return c;
+}
+
 function buildSprites() {
   const pair = (fn) => [fn(CLOUD_DUSK), fn(CLOUD_NIGHT)];
   return {
@@ -1595,6 +1668,11 @@ function buildSprites() {
     puff: smokeSprite('#eef0f8', 0.75),
     fire: glowSprite([[0, 'rgba(255,255,240,1)'], [0.2, 'rgba(255,230,140,0.95)'], [0.45, 'rgba(255,140,50,0.7)'], [0.75, 'rgba(220,60,20,0.25)'], [1, 'rgba(160,30,10,0)']]),
     flash: glowSprite([[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,240,200,0.7)'], [1, 'rgba(255,200,120,0)']]),
+    smokes: [1, 2, 3, 4].map((s) => billowSprite(s, '#16121a', '#6e6474', 0.85)),
+    smokesBlack: [5, 6, 7].map((s) => billowSprite(s, '#050406', '#2f282a', 0.92)),
+    smokesLit: [8, 9].map((s) => billowSprite(s, '#5a2630', '#ffb07a', 0.8)),
+    fireballs: [10, 11, 12].map((s) => billowSprite(s, '#ff3c0c', '#fff3c4', 1)),
+    flames: [0, 1, 2, 3].map((s) => flameSprite(s)),
   };
 }
 
@@ -1648,7 +1726,7 @@ function drawPlume(ctx, SP, bx, by, hgt, time, seed, h, sunA) {
     const r = h * (0.016 + u * 0.075);
     const a = Math.min(1, u * 10) * (1 - u) * 0.9;
     ctx.globalAlpha = a;
-    ctx.drawImage(SP.smoke, xx - r, yy - r, r * 2, r * 2);
+    ctx.drawImage(SP.smokesBlack[k % 3], xx - r, yy - r, r * 2, r * 2);
     if (sunA > 0.1) {
       ctx.globalAlpha = a * 0.4 * sunA;
       ctx.drawImage(SP.smokeLit, xx - r * 0.4, yy - r * 1.1, r * 1.5, r * 1.5);
@@ -1734,6 +1812,47 @@ function drawIslands(ctx, w, h, horizon, scroll, f, layer, night, time) {
   }
 }
 
+// General-purpose bomb (side view), nose pointing along +x.
+function drawBomb(ctx, x, y, ang, s, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.scale(s, s);
+  // tail: cone and four fins (two seen edge-on)
+  ctx.fillStyle = '#2b3026';
+  ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-15, -1.6); ctx.lineTo(-15, 1.6); ctx.lineTo(-8, 3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#3a4232';
+  ctx.beginPath(); ctx.moveTo(-10, -2.2); ctx.lineTo(-17, -6.5); ctx.lineTo(-18, -6.5); ctx.lineTo(-16, -1.4); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-10, 2.2); ctx.lineTo(-17, 6.5); ctx.lineTo(-18, 6.5); ctx.lineTo(-16, 1.4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#4c5640';
+  ctx.fillRect(-18, -0.7, 8, 1.4);
+  // body
+  const bg = ctx.createLinearGradient(0, -4, 0, 4);
+  bg.addColorStop(0, '#9aa486');
+  bg.addColorStop(0.45, '#5a6448');
+  bg.addColorStop(1, '#262c20');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.moveTo(-9, -3.4);
+  ctx.bezierCurveTo(-2, -4.4, 8, -4.2, 12, -2.2);
+  ctx.quadraticCurveTo(15, 0, 12, 2.2);
+  ctx.bezierCurveTo(8, 4.2, -2, 4.4, -9, 3.4);
+  ctx.closePath();
+  ctx.fill();
+  // nose fuse and yellow HE band
+  ctx.fillStyle = '#b8b0a0';
+  ctx.beginPath(); ctx.arc(13.6, 0, 1.3, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(6.5, -3.9, 1.8, 7.8);
+  // suspension lugs and a highlight
+  ctx.fillStyle = '#20251a';
+  ctx.fillRect(-2.5, -4.6, 1.4, 1.2);
+  ctx.fillRect(3.5, -4.6, 1.4, 1.2);
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.fillRect(-6, -2.9, 14, 0.8);
+  ctx.restore();
+}
+
 /* ───────── HUD icons ───────── */
 
 function jetIcon(ctx, x, y, s, color) {
@@ -1770,9 +1889,9 @@ export function createJetScene() {
   let nextEnemy = 2, nextFlak = 1, nextAttack = 1.5, nextShipMid = 0, nextShipFar = 0, nextSam = 3, nextBalloon = 2.5, nextBolt = 3;
   let jetY = 0, jetVy = 0, dodge = 0, shooter = 0;
   // Player steering: pointer position as fractions of the stage (null = autopilot).
-  let pointer = null, jetXf = 0.3, lastPx = null, liftX = 0;
+  let pointer = null, jetXf = 0.3, lastPx = null, liftX = 0, ram = null;
   // take-off: roll down the deck to the bow, then lift off and climb
-  const ROLL = 1.3, LIFT = 1.2, AIRBORNE = ROLL + LIFT;
+  const ROLL = 1.6, LIFT = 1.4, AIRBORNE = ROLL + LIFT;
   const wing = { x: 0, y: 0, k: 0 };
   let flashT = -9, bolt = null;
   let SP = null, flashes = [], farJet = null, nextFarJet = 4, chutes = [];
@@ -1819,28 +1938,44 @@ export function createJetScene() {
       const launcherOnScreen = () => ships.find((s) => s.layer === 'mid' && s.type === 'cruiser' && s.hp > 0 && shipPos(s).x > w * 0.45 && shipPos(s).x < w * 0.98);
       const launcherAt = (s) => { const p = shipPos(s); return [p.x + 58 * p.s, p.y - 30 * p.s]; };
 
+      // our jet blows apart: fireball, flying pieces, and the burning wreck falls to the sea
+      const explodeJet = (x, y) => {
+        crashTime = time;
+        crashPos = [x, y];
+        boom(fx, x, y, h, 2.4);
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.8, sp = h * (0.3 + Math.random() * 0.55);
+          fx.add({ kind: 'chunk', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: h * 1.5, life: 3, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 16, r: h * (0.01 + Math.random() * 0.016), col: '#6a6f7e', floor: horizon + h * (0.08 + Math.random() * 0.3) });
+        }
+        fx.add({ kind: 'wing', x, y, vx: -w * 0.05, vy: -h * 0.3, g: h * 1.2, life: 3, rot: 0, vr: -6, r: jetSize * 0.35, floor: horizon + h * 0.2 });
+        wreck = { x, y, vx: w * 0.06, vy: -h * 0.15, rot: 0, vr: 3.2 };
+      };
+
       if (v.phase !== lastPhase || v.roundId !== lastRound) {
         if (running) {
           scrollAtStart = scroll;
           nextEnemy = 1.8; nextFlak = 1.4; nextAttack = 1.4; nextSam = 3; nextBalloon = 2.2; nextBolt = 2; nextBomb = 2.5;
         }
         if (crashed && lastPhase === 'running') {
-          crashTime = time;
           if (lastPx !== null) px = lastPx;
-          crashPos = [px, jetY];
-          const l = launcherOnScreen();
-          crashFrom = l ? launcherAt(l) : [px + w * 0.25, h + 10];
-          boom(fx, px, jetY, h, 2.2);
-          for (let i = 0; i < 8; i++) {
-            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, sp = h * (0.3 + Math.random() * 0.5);
-            fx.add({ kind: 'chunk', x: px, y: jetY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: h * 1.5, life: 3, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 16, r: h * (0.01 + Math.random() * 0.016), col: '#6a6f7e', floor: horizon + h * (0.08 + Math.random() * 0.3) });
-          }
-          wreck = { x: px, y: jetY, vx: w * 0.06, vy: -h * 0.15, rot: 0, vr: 3.2 };
           missiles = [];
           sams = [];
           contrail = [];
+          // an enemy fighter close by flies straight into us; otherwise a missile from a ship
+          const foe = enemies
+            .filter((e) => e.state === 'alive' && Math.abs(e.x - px) < w * 0.5 && Math.abs(e.y - jetY) < h * 0.35)
+            .sort((a, b) => Math.hypot(a.x - px, a.y - jetY) - Math.hypot(b.x - px, b.y - jetY))[0];
+          if (foe && !reduced) {
+            ram = { foe, t0: time, x0: foe.x, y0: foe.y, jx: px, jy: jetY, pitch: 0 };
+            crashFrom = null;
+            crashPos = null;
+          } else {
+            const l = launcherOnScreen();
+            crashFrom = l ? launcherAt(l) : [px + w * 0.25, h + 10];
+            explodeJet(px, jetY);
+          }
         }
-        if (v.phase === 'betting') { fx.clear(); resetWorld(w); wing.k = 0; }
+        if (v.phase === 'betting') { fx.clear(); resetWorld(w); wing.k = 0; ram = null; }
         lastPhase = v.phase;
         lastRound = v.roundId;
       }
@@ -1856,13 +1991,26 @@ export function createJetScene() {
       const nightRaid = clamp((zp - 3.6) / 0.5, 0, 1);
 
       const target = running ? w * (0.22 + 0.32 * clamp(Math.log(v.mult) / Math.log(10), 0, 1.8)) : 0;
-      speed = lerp(speed, target, Math.min(1, dt * 2.5));
-      scroll += speed * dt;
+      const carrierS = h * 0.0034;
+      const carrierRestX = w * 0.36;
+      const startRel = w * 0.3 - carrierRestX;
+      const bowRel = 222 * carrierS - jetSize * 0.45;
+      const rollX = (k) => w * (0.3 + 0.06 * k * k);
+      if (running && v.tPhase < ROLL) {
+        // take-off roll: the camera stays with the jet, so the deck runs out underneath it
+        const k = clamp(v.tPhase / ROLL, 0, 1);
+        const want = carrierRestX - rollX(k) + lerp(startRel, bowRel, Math.pow(k, 1.6));
+        const prev = scroll - scrollAtStart;
+        if (dt > 0) speed = Math.max(0, (want - prev) / dt);
+        scroll = scrollAtStart + want;
+      } else {
+        // after lift-off the world eases from launch speed into the battle's pace
+        speed = lerp(speed, target, Math.min(1, dt * (running && v.tPhase < AIRBORNE + 1.5 ? 1.1 : 2.5)));
+        scroll += speed * dt;
+      }
       const sinceStart = running ? scroll - scrollAtStart : 0;
 
       // player flight: off the deck, climb to cruise, then weave around obstacles
-      const carrierS = h * 0.0034;
-      const carrierRestX = w * 0.36;
       const deckJetY = deckY - 5.2 * carrierS - jetSize * 0.26;
       const cruise = h * 0.4 + Math.sin(time * 1.1) * h * 0.04;
       let pitch = -0.02;
@@ -1871,8 +2019,7 @@ export function createJetScene() {
         if (v.tPhase < ROLL) {
           // full power down the deck, faster and faster, to the edge of the bow
           const k = v.tPhase / ROLL;
-          const rel = lerp(w * 0.3 - carrierRestX, 222 * carrierS - jetSize * 0.45, k * k);
-          px = carrierRestX - sinceStart + rel;
+          px = rollX(k);
           liftX = px;
           jetY = deckJetY;
           jetVy = 0;
@@ -1882,11 +2029,11 @@ export function createJetScene() {
           // off the bow: nose up, climb out and settle into the battle
           const e = (v.tPhase - ROLL) / LIFT;
           const ey = e * e * (3 - 2 * e);
-          px = lerp(liftX, w * jetXf, easeOut(e));
+          px = lerp(liftX, w * jetXf, ey);
           const ny = lerp(deckJetY, cruise, ey);
           jetVy = dt > 0 ? (ny - jetY) / dt : 0;
           jetY = ny;
-          pitch = -0.32 * Math.sin(Math.PI * Math.min(1, e * 1.15));
+          pitch = -0.08 - 0.26 * Math.sin(Math.PI * e);
         } else {
           let tgt = (steering ? pointer.y * h : cruise) + dodge;
           for (const b of balloons) {
@@ -1903,10 +2050,12 @@ export function createJetScene() {
       lastPx = px;
 
       ctx.save();
-      if (crashed && !reduced) {
+      if (crashed && !reduced && !ram) {
         const k = 1 - clamp((time - crashTime) / 0.5, 0, 1);
         ctx.translate((Math.random() - 0.5) * h * 0.035 * k, (Math.random() - 0.5) * h * 0.035 * k);
       }
+      if (!reduced && !mini && SHAKE > 0.01) ctx.translate((Math.random() - 0.5) * h * 0.012 * SHAKE, (Math.random() - 0.5) * h * 0.012 * SHAKE);
+      SHAKE *= Math.exp(-dt * 7);
 
       /* sky */
       if (!SP) { SP = buildSprites(); SPRITES = SP; }
@@ -2375,7 +2524,7 @@ export function createJetScene() {
             for (let i = 0; i < 4; i++) fx.add({ kind: 'tracer', x: sx, y: sy, vx: Math.cos(a) * w * 1.1, vy: Math.sin(a) * w * 1.1, life: 0.5, delay: i * 0.05, color: '#ffb36b' });
           }
         }
-        if ((s.hit || s.sink > 0) && Math.random() < (s.sink > 0 ? 0.7 : 0.35)) fx.add({ kind: 'smoke', x: p.x + (Math.random() - 0.5) * (s.sink > 0 ? 120 : 60) * p.s, y: p.y - 40 * p.s, vx: -h * 0.03 - speed * 0.5, vy: -h * 0.1, life: 2, r: h * 0.022 });
+        if ((s.hit || s.sink > 0) && Math.random() < (s.sink > 0 ? 0.7 : 0.35)) fx.add({ kind: 'smoke', black: true, x: p.x + (Math.random() - 0.5) * (s.sink > 0 ? 120 : 60) * p.s, y: p.y - 40 * p.s, vx: -h * 0.03 - speed * 0.5, vy: -h * 0.1, life: 2.4, r: h * 0.024 });
         if (s.sink > 0.3 && s.sink < 1.15 && Math.random() < 0.5) fx.add({ kind: 'steam', x: p.x + (Math.random() - 0.3) * 160 * p.s, y: p.y, vx: -speed * 0.5, vy: -h * 0.08, life: 1.4, r: h * 0.02 });
         if (s.sink > 0 && s.secondary > 0 && Math.random() < dt * 3) {
           s.secondary--;
@@ -2385,10 +2534,10 @@ export function createJetScene() {
       }
 
       /* allied carrier */
-      const jetLx = (px - carrierRestX) / carrierS;
+      const jetLx = (running ? w * 0.3 - carrierRestX : px - carrierRestX) / carrierS;
       const carrierX = carrierRestX - sinceStart;
       if (v.phase === 'betting' || (running && carrierX > -w && v.tPhase < 5)) {
-        drawCarrier(ctx, carrierX, deckY + 30 * carrierS, carrierS, time, n, v.phase === 'betting' ? v.betProgress : 1, jetLx);
+        drawCarrier(ctx, carrierX, deckY + 30 * carrierS, carrierS, time, n, v.phase === 'betting' ? v.betProgress : 1, jetLx, running);
         if (v.phase === 'betting' && Math.random() < 0.3) {
           fx.add({ kind: 'steam', x: px + jetSize * (0.6 + Math.random() * 1.2), y: deckJetY + jetSize * 0.24, vx: -h * 0.04 * Math.random(), vy: -h * (0.03 + Math.random() * 0.05), life: 1, r: h * (0.006 + Math.random() * 0.01) });
         }
@@ -2421,6 +2570,16 @@ export function createJetScene() {
         if (e.state === 'alive') {
           e.x += e.vx * dt;
           e.y += Math.sin(time * 2 + e.wob) * h * 0.02 * dt;
+          // never pass through our jet: break away above or below it
+          if (running && !(ram && ram.foe === e)) {
+            const dxj = e.x - px, dyj = e.y - jetY;
+            const clear = (jetSize + e.size) * 0.62;
+            if (Math.abs(dxj) < w * 0.3 && Math.abs(dyj) < clear) {
+              const dir = dyj === 0 ? -1 : Math.sign(dyj);
+              e.y += dir * h * 1.4 * dt;
+              if (Math.abs(dxj) < (jetSize + e.size) * 0.55 && Math.abs(dyj) < clear * 0.8) e.y = jetY + dir * clear * 0.8;
+            }
+          }
           e.fire -= dt;
           if (running && !e.behind && e.fire <= 0 && e.x < w && e.x > px + 30) {
             e.fire = 0.7 + Math.random() * 0.6;
@@ -2435,7 +2594,7 @@ export function createJetScene() {
           e.y += e.vy * dt;
           e.rot += dt * (e.spin || 4);
           fx.add({ kind: 'fire', x: e.x + (Math.random() - 0.5) * e.size * 0.2, y: e.y, vx: -e.vx * 0.2, vy: -h * 0.05, life: 0.35, r: e.size * 0.12 });
-          fx.add({ kind: 'smoke', x: e.x, y: e.y, vx: -e.vx * 0.3, vy: -h * 0.03, life: 1.6, r: e.size * 0.13 });
+          fx.add({ kind: 'smoke', black: true, x: e.x, y: e.y, vx: -e.vx * 0.3, vy: -h * 0.03, life: 1.8, r: e.size * 0.14 });
           if (!e.broke && e.y > (e.y0 ?? e.y) + h * 0.1) {
             e.broke = true;
             fx.add({ kind: 'wing', x: e.x, y: e.y, vx: e.vx * 0.5 + h * 0.15, vy: -h * 0.25, g: h * 1.2, life: 3, rot: 0, vr: 7, r: e.size * 0.3, floor: (e.seaY ?? horizon + h * 0.1) + h * 0.01 });
@@ -2499,11 +2658,11 @@ export function createJetScene() {
           const back = h * 0.02 + (q / 3) * sp * dt;
           fx.add({ kind: 'trail', x: m.x - Math.cos(a) * back, y: m.y - Math.sin(a) * back, vx: -speed * 0.3, vy: 0, life: 0.9, r: h * 0.008 });
         }
-        if (m.state === 'homing' && (Math.hypot(px - m.x, jetY - m.y) < h * 0.26 || m.t > 3)) {
+        if (m.state === 'homing' && (Math.hypot(px - m.x, jetY - m.y) < h * 0.34 || m.t > 3)) {
           m.state = 'decoy';
           m.tDecoy = time;
-          m.dx = px - jetSize * 0.5;
-          m.dy = jetY + jetSize * 0.4;
+          m.dx = px - jetSize * 1.4;
+          m.dy = jetY + jetSize * 1.5;
           for (let i = 0; i < 7; i++) {
             fx.add({ kind: 'flare', x: px - jetSize * 0.2, y: jetY + jetSize * 0.1, vx: -w * (0.08 + Math.random() * 0.22), vy: -h * 0.12 + Math.random() * h * 0.3, g: h * 0.5, drag: 0.6, life: 1.2 + Math.random() * 0.5, r: h * 0.006 });
           }
@@ -2646,33 +2805,33 @@ export function createJetScene() {
         b.vy += b.g * dt;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
-        const bs = h * 0.0019;
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        ctx.rotate(Math.atan2(b.vy, b.vx) + b.spin * b.t);
-        ctx.scale(bs, bs);
-        // tail fins, body with a nose cone, yellow band, highlight
-        ctx.fillStyle = '#2b3026';
-        ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-15, -5.5); ctx.lineTo(-12.5, 0); ctx.lineTo(-15, 5.5); ctx.closePath(); ctx.fill();
-        const bg = ctx.createLinearGradient(0, -3.6, 0, 3.6);
-        bg.addColorStop(0, '#8a9478');
-        bg.addColorStop(0.5, '#4f5844');
-        bg.addColorStop(1, '#2a3024');
-        ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.ellipse(0, 0, 11, 3.6, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#ffd166';
-        ctx.fillRect(3.5, -3.3, 1.6, 6.6);
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fillRect(-6, -2.6, 12, 0.9);
-        ctx.restore();
+        if (!b.whistled) { b.whistled = true; sfx.bombDrop(); }
+        // a thin smoke trail behind each bomb
+        (b.trail ||= []).push([b.x, b.y]);
+        if (b.trail.length > 10) b.trail.shift();
+        if (b.trail.length > 2) {
+          ctx.lineCap = 'round';
+          for (let i = 1; i < b.trail.length; i++) {
+            ctx.strokeStyle = `rgba(235,230,225,${0.32 * (i / b.trail.length)})`;
+            ctx.lineWidth = Math.max(1, h * 0.004 * (i / b.trail.length));
+            ctx.beginPath(); ctx.moveTo(b.trail[i - 1][0], b.trail[i - 1][1]); ctx.lineTo(b.trail[i][0], b.trail[i][1]); ctx.stroke();
+          }
+        }
+        drawBomb(ctx, b.x, b.y, Math.atan2(b.vy, b.vx) + Math.sin(b.t * 9 + b.spin * 10) * 0.05, h * 0.0024, time);
         if (b.t >= b.dur) {
           b.done = true;
           if (b.ship && b.ship.hp > 0) {
-            boom(fx, b.x, b.y, h, 1.4);
-            for (let i = 0; i < 6; i++) fx.add({ kind: 'spark', x: b.x, y: b.y, vx: (Math.random() - 0.5) * h * 0.9, vy: -h * (0.3 + Math.random() * 0.6), life: 0.6, r: h * 0.004 });
+            // direct hit: fireball, a pillar of fire, burning debris and a shock across the water
+            boom(fx, b.x, b.y, h, 1.6);
+            for (let i = 0; i < 8; i++) fx.add({ kind: 'fireball', x: b.x + (Math.random() - 0.5) * h * 0.02, y: b.y, vx: (Math.random() - 0.5) * h * 0.06, vy: -h * (0.25 + Math.random() * 0.5), drag: 2.2, life: 0.8 + Math.random() * 0.5, r: h * (0.02 + Math.random() * 0.016) });
+            for (let i = 0; i < 4; i++) fx.add({ kind: 'chunk', x: b.x, y: b.y, vx: (Math.random() - 0.5) * h * 0.7, vy: -h * (0.4 + Math.random() * 0.4), g: h * 1.4, life: 2.2, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14, r: h * (0.006 + Math.random() * 0.008), col: '#3c4052', floor: b.ship ? shipPos(b.ship).y + h * 0.01 : undefined });
+            fx.add({ kind: 'ring', x: b.x, y: shipPos(b.ship).y + h * 0.005, vx: -speed * 0.5, vy: 0, life: 1.2, r: h * 0.22 });
             hitShip(b.ship);
           } else {
-            splash(fx, b.x, b.y, h * 1.2);
+            // near miss: a tall white water column and rings
+            splash(fx, b.x, b.y, h * 1.4);
+            for (let i = 0; i < 16; i++) fx.add({ kind: 'water', x: b.x + (Math.random() - 0.5) * h * 0.02, y: b.y, vx: (Math.random() - 0.5) * h * 0.06, vy: -h * (0.9 + Math.random() * 0.6), g: h * 1.8, life: 1.2, r: h * (0.008 + Math.random() * 0.01) });
+            boom(fx, b.x, b.y - h * 0.01, h, 0.45);
             sfx.boom();
           }
         }
@@ -2714,6 +2873,29 @@ export function createJetScene() {
         }
       }
 
+      /* mid-air collision at the crash */
+      if (ram) {
+        const k = clamp((time - ram.t0) / 0.24, 0, 1);
+        const e = ram.foe;
+        e.x = lerp(ram.x0, ram.jx + jetSize * 0.3, k * k);
+        e.y = lerp(ram.y0, ram.jy, k * k);
+        drawFighter(ctx, ram.jx, ram.jy, jetSize, ram.pitch, 1, PLAYER, false, { t: time });
+        if (k >= 1) {
+          explodeJet(ram.jx, ram.jy);
+          boom(fx, e.x, e.y, h, 1.3);
+          e.state = 'falling';
+          e.vx = w * 0.12;
+          e.vy = -h * 0.1;
+          e.spin = -5;
+          e.y0 = e.y;
+          e.tum = Math.random() * 6;
+          e.seaY = horizon + h * (0.1 + Math.random() * 0.2);
+          kills.jets += 1;
+          sfx.boom();
+          ram = null;
+        }
+      }
+
       /* wingman and player */
       if (wing.k > 0 && wing.x < w + 200) drawFighter(ctx, wing.x, wing.y, jetSize * 0.8, crashed ? -0.3 : pitch * 0.8, 0.85, WINGMAN, false, { t: time });
       if (v.phase === 'betting') drawFighter(ctx, px, jetY, jetSize, -0.02, 0.25 + v.betProgress * 0.6, PLAYER, false, { gear: true, t: time });
@@ -2742,7 +2924,7 @@ export function createJetScene() {
         wreck.x += wreck.vx * dt;
         wreck.y += wreck.vy * dt;
         wreck.rot += wreck.vr * dt;
-        fx.add({ kind: 'smoke', x: wreck.x, y: wreck.y, vx: -wreck.vx * 0.3, vy: -h * 0.04, life: 1.8, r: jetSize * 0.15 });
+        fx.add({ kind: 'smoke', black: true, x: wreck.x, y: wreck.y, vx: -wreck.vx * 0.3, vy: -h * 0.04, life: 2, r: jetSize * 0.16 });
         fx.add({ kind: 'fire', x: wreck.x + (Math.random() - 0.5) * jetSize * 0.25, y: wreck.y, vx: (Math.random() - 0.5) * h * 0.1, vy: -h * 0.05, life: 0.4, r: jetSize * 0.14 });
         drawFighter(ctx, wreck.x, wreck.y, jetSize, wreck.rot, 0, WRECK);
         if (wreck.y > horizon + h * 0.2) { splash(fx, wreck.x, wreck.y, h * 1.4); wreck = null; }
@@ -2752,25 +2934,33 @@ export function createJetScene() {
       fx.update(dt);
       fx.each((p) => {
         // sailors and wreckage that reach the sea make a splash
-        if (p.kind === 'pyre' && Math.random() < 0.3) fx.add({ kind: 'smoke', x: p.x, y: p.y - p.r, vx: p.vx, vy: -h * 0.07, life: 1.8, r: p.r * 0.7 });
+        if (p.kind === 'pyre' && Math.random() < 0.35) fx.add({ kind: 'smoke', black: true, x: p.x, y: p.y - p.r * 1.5, vx: p.vx, vy: -h * 0.08, life: 2.2, r: p.r * 0.75 });
         if (p.kind === 'wing' && Math.random() < 0.6) fx.add({ kind: 'fire', x: p.x, y: p.y, vx: 0, vy: 0, life: 0.3, r: p.r * 0.4 });
         if ((p.kind === 'sailor' || p.kind === 'chunk' || p.kind === 'wing') && p.floor !== undefined && p.vy > 0 && p.y > p.floor) {
           p.age = p.life;
           splash(fx, p.x, p.floor, h * (p.kind === 'chunk' ? 0.5 : 0.3));
         }
         if (p.kind === 'flare' && Math.random() < 0.5) fx.add({ kind: 'trail', x: p.x, y: p.y, vx: 0, vy: 0, life: 0.6, r: h * 0.004 });
-        if (p.kind === 'chunk' && Math.random() < 0.5) {
-          fx.add({ kind: 'smoke', x: p.x, y: p.y, vx: 0, vy: -h * 0.02, life: 0.9, r: p.r * 0.8 });
-          if (Math.random() < 0.5) fx.add({ kind: 'fire', x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, r: p.r * 0.7 });
+        if (p.kind === 'chunk') {
+          // burning debris: its trail is drawn as a ribbon below; now and then a puff spreads off it
+          (p.hist ||= []).push([p.x, p.y]);
+          if (p.hist.length > 16) p.hist.shift();
+          if (Math.random() < 0.12) fx.add({ kind: 'smoke', black: true, x: p.x, y: p.y, vx: 0, vy: -h * 0.02, life: 1.2, r: p.r * 2.2 });
         }
       });
 
       // soft smoke, steam and trails
       fx.each((p, k) => {
         if (p.kind === 'smoke' || p.kind === 'haze') {
-          const r = p.r * (1.3 + k * 2.2);
-          ctx.globalAlpha = (p.kind === 'smoke' ? 0.75 : 0.35) * (1 - k);
-          ctx.drawImage(SP.smoke, p.x - r, p.y - r, r * 2, r * 2);
+          const set = p.black ? SP.smokesBlack : SP.smokes;
+          if (p.sv === undefined) { p.sv = (Math.random() * 12) | 0; p.r0 = Math.random() * TAU; }
+          const r = p.r * (1.3 + k * 2.3);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.r0 + p.age * (p.sv % 2 ? 0.35 : -0.35));
+          ctx.globalAlpha = (p.kind === 'smoke' ? (p.black ? 0.85 : 0.75) : 0.35) * Math.min(1, k * 8) * (1 - k);
+          ctx.drawImage(set[p.sv % set.length], -r, -r, r * 2, r * 2);
+          ctx.restore();
         } else if (p.kind === 'steam' || p.kind === 'trail') {
           const r = p.r * (1.4 + k * 2);
           ctx.globalAlpha = (p.kind === 'trail' ? 0.6 : 0.35) * (1 - k);
@@ -2778,12 +2968,20 @@ export function createJetScene() {
         } else if (p.kind === 'flak') {
           const r = p.r * (1 + k * 1.5);
           ctx.globalAlpha = 0.85 * (1 - k);
-          ctx.drawImage(SP.smoke, p.x - r, p.y - r, r * 2, r * 2);
-        } else if (p.kind === 'fireball' && k > 0.3) {
-          // fireballs burn out into dark smoke
-          const r = p.r * (1.2 + k * 1.8);
-          ctx.globalAlpha = 0.7 * ((k - 0.3) / 0.7) * (1 - k * 0.6);
-          ctx.drawImage(SP.smoke, p.x - r, p.y - r, r * 2, r * 2);
+          ctx.drawImage(SP.smokesBlack[Math.abs(p.x | 0) % 3], p.x - r, p.y - r, r * 2, r * 2);
+        } else if (p.kind === 'fireball' && k > 0.25) {
+          // fireballs burn out into smoke, lit orange underneath while the fire is still hot
+          const r = p.r * (1.2 + k * 1.9);
+          const u = (k - 0.25) / 0.75;
+          if (p.fv === undefined) { p.fv = (Math.random() * 12) | 0; p.r0 = Math.random() * TAU; }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.r0 + p.age * 0.5);
+          ctx.globalAlpha = 0.6 * (1 - u) * Math.min(1, u * 4);
+          ctx.drawImage(SP.smokesLit[p.fv % 2], -r, -r, r * 2, r * 2);
+          ctx.globalAlpha = 0.8 * u * (1 - k * 0.55);
+          ctx.drawImage(SP.smokes[p.fv % 4], -r, -r, r * 2, r * 2);
+          ctx.restore();
         }
       });
       ctx.globalAlpha = 1;
@@ -2804,10 +3002,40 @@ export function createJetScene() {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       fx.each((p, k) => {
-        if (p.kind === 'fire' || p.kind === 'fireball') {
-          const grow = p.kind === 'fireball' ? (k < 0.15 ? 0.6 + k * 2.6 : 1 - (k - 0.15) * 0.7) : 1 - k * 0.5;
-          const r = p.r * grow * 1.9;
+        if (p.kind === 'fire') {
+          if (p.fv === undefined) p.fv = (Math.random() * 4) | 0;
+          const r = p.r * (1 - k * 0.5) * 1.9;
+          const flick = 0.85 + 0.3 * Math.sin(p.age * 26 + p.x * 0.1);
+          const fw = r * 1.15, fh = r * 2.3 * flick;
           ctx.globalAlpha = Math.min(1, 1.3 * (1 - k));
+          ctx.drawImage(SP.flames[p.fv], p.x - fw / 2, p.y - fh * 0.78, fw, fh);
+          ctx.globalAlpha = 0.4 * (1 - k);
+          ctx.drawImage(SP.fire, p.x - r, p.y - r, r * 2, r * 2);
+        } else if (p.kind === 'fireball') {
+          const grow = k < 0.15 ? 0.6 + k * 2.6 : 1 - (k - 0.15) * 0.7;
+          const r = p.r * grow * 1.9;
+          if (p.fv === undefined) { p.fv = (Math.random() * 12) | 0; p.r0 = Math.random() * TAU; }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.r0 + p.age * 0.8);
+          ctx.globalAlpha = Math.min(1, 1.3 * (1 - k));
+          ctx.drawImage(SP.fireballs[p.fv % 3], -r, -r, r * 2, r * 2);
+          ctx.restore();
+          ctx.globalAlpha = 0.45 * (1 - k);
+          ctx.drawImage(SP.fire, p.x - r * 1.2, p.y - r * 1.2, r * 2.4, r * 2.4);
+          if (k < 0.3) {
+            const cr = r * 0.55;
+            ctx.globalAlpha = 0.9 * (1 - k / 0.3);
+            ctx.drawImage(SP.flash, p.x - cr, p.y - cr, cr * 2, cr * 2);
+          }
+        } else if (p.kind === 'glow') {
+          // the blast lights up the air around it
+          const r = p.r * (0.8 + k * 0.5);
+          ctx.globalAlpha = 0.28 * (1 - k) * (1 - k);
+          ctx.drawImage(SP.fire, p.x - r, p.y - r, r * 2, r * 2);
+        } else if (p.kind === 'ember') {
+          const r = p.r * 5;
+          ctx.globalAlpha = (1 - k) * (0.6 + 0.4 * Math.sin(p.age * 30 + p.x));
           ctx.drawImage(SP.fire, p.x - r, p.y - r, r * 2, r * 2);
         } else if (p.kind === 'flash') {
           const r = p.r * (0.6 + k * 0.9);
@@ -2827,8 +3055,11 @@ export function createJetScene() {
           for (let j = 0; j < 3; j++) {
             const u = ((j + p.age * 2.4) % 3) / 3;
             const r = p.r * (1.3 - u * 0.6) * (1 - k * 0.5);
-            ctx.globalAlpha = (1 - u) * Math.min(1, (1 - k) * 2) * 0.9;
-            ctx.drawImage(SP.fire, p.x - r + (j - 1) * p.r * 0.7, p.y - r * 1.2 - u * p.r * 1.6, r * 2, r * 1.7);
+            ctx.globalAlpha = (1 - u) * Math.min(1, (1 - k) * 2) * 0.95;
+            const ox = p.x + (j - 1) * p.r * 0.7;
+            ctx.drawImage(SP.flames[(j + (Math.abs(p.x | 0) % 4)) % 4], ox - r * 0.6, p.y - r * 2.1 - u * p.r * 1.4, r * 1.2, r * 2.6);
+            ctx.globalAlpha *= 0.35;
+            ctx.drawImage(SP.fire, ox - r, p.y - r * 1.2, r * 2, r * 1.7);
           }
         } else if (p.kind === 'flare') {
           const r = p.r * 6;
@@ -2842,10 +3073,39 @@ export function createJetScene() {
       // solid bits: shockwaves, wreckage, water, foam rings, sailors, tracers
       fx.each((p, k) => {
         if (p.kind === 'shock') {
-          ctx.strokeStyle = `rgba(255,236,200,${0.35 * (1 - k)})`;
-          ctx.lineWidth = Math.max(1, p.r * 0.05 * (1 - k));
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * easeOut(k), 0, TAU); ctx.stroke();
+          const rr2 = p.r * easeOut(k);
+          if (!p.thin) {
+            // a hazy pressure ring with a bright edge
+            const sg2 = ctx.createRadialGradient(p.x, p.y, rr2 * 0.7, p.x, p.y, rr2);
+            sg2.addColorStop(0, 'rgba(255,236,200,0)');
+            sg2.addColorStop(1, `rgba(255,236,200,${0.16 * (1 - k)})`);
+            ctx.fillStyle = sg2;
+            ctx.beginPath(); ctx.arc(p.x, p.y, rr2, 0, TAU); ctx.fill();
+          }
+          ctx.strokeStyle = `rgba(255,236,200,${(p.thin ? 0.22 : 0.45) * (1 - k)})`;
+          ctx.lineWidth = Math.max(1, p.r * (p.thin ? 0.015 : 0.05) * (1 - k));
+          ctx.beginPath(); ctx.arc(p.x, p.y, rr2, 0, TAU); ctx.stroke();
         } else if (p.kind === 'debris' || p.kind === 'chunk') {
+          if (p.hist && p.hist.length > 2) {
+            // smoke ribbon thickening behind it, glowing hot near the piece
+            ctx.lineCap = 'round';
+            const L = p.hist.length;
+            for (let i = 1; i < L; i++) {
+              const u = i / L;
+              ctx.strokeStyle = `rgba(28,24,30,${0.5 * u * (1 - k)})`;
+              ctx.lineWidth = p.r * (2.6 - u * 1.4);
+              ctx.beginPath(); ctx.moveTo(p.hist[i - 1][0], p.hist[i - 1][1]); ctx.lineTo(p.hist[i][0], p.hist[i][1]); ctx.stroke();
+            }
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            for (let i = Math.max(1, L - 5); i < L; i++) {
+              const u = (i - (L - 5)) / 5;
+              ctx.strokeStyle = `rgba(255,${120 + u * 100},40,${0.7 * u * (1 - k)})`;
+              ctx.lineWidth = p.r * (0.6 + u * 0.9);
+              ctx.beginPath(); ctx.moveTo(p.hist[i - 1][0], p.hist[i - 1][1]); ctx.lineTo(p.hist[i][0], p.hist[i][1]); ctx.stroke();
+            }
+            ctx.restore();
+          }
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);
@@ -3031,8 +3291,25 @@ export function createJetScene() {
 
 // An explosion: white flash, shockwave, fireballs that burn out into smoke, flying sparks.
 function boom(fx, x, y, h, size) {
-  fx.add({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.22, r: h * 0.17 * size });
-  fx.add({ kind: 'shock', x, y, vx: 0, vy: 0, life: 0.45, r: h * 0.2 * size });
+  SHAKE = Math.min(1.2, SHAKE + size * 0.22);
+  fx.add({ kind: 'glow', x, y, vx: 0, vy: 0, life: 0.6, r: h * 0.32 * Math.min(size, 1.5) });
+  fx.add({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.25, r: h * 0.2 * Math.min(size, 1.6) });
+  fx.add({ kind: 'shock', x, y, vx: 0, vy: 0, life: 0.45, r: h * 0.22 * size });
+  if (size >= 0.9) fx.add({ kind: 'shock', x, y, vx: 0, vy: 0, life: 0.9, r: h * 0.42 * size, thin: true });
+  for (let i = 0; i < 8 * size; i++) {
+    fx.add({ kind: 'ember', x: x + (Math.random() - 0.5) * h * 0.04 * size, y: y + (Math.random() - 0.5) * h * 0.03 * size, vx: (Math.random() - 0.5) * h * 0.25, vy: -h * (0.05 + Math.random() * 0.2), drag: 0.8, life: 1.4 + Math.random() * 1.4, r: h * (0.002 + Math.random() * 0.002) });
+  }
+  if (size >= 0.9) {
+    // burning pieces arc out trailing fire and smoke
+    for (let i = 0; i < 2 + size * 2; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, sp = h * (0.35 + Math.random() * 0.5) * Math.sqrt(size);
+      fx.add({ kind: 'chunk', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: h * 1.2, life: 1.6 + Math.random(), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14, r: h * (0.005 + Math.random() * 0.006), col: '#2e2a32' });
+    }
+  }
+  if (size >= 1.2) {
+    // a dark column of smoke rolls up from big blasts
+    for (let i = 0; i < 6; i++) fx.add({ kind: 'smoke', x: x + (Math.random() - 0.5) * h * 0.03, y: y - i * h * 0.012, vx: (Math.random() - 0.5) * h * 0.03, vy: -h * (0.08 + i * 0.035), drag: 0.6, life: 2.4 + Math.random(), r: h * (0.03 + i * 0.004) * size });
+  }
   for (let i = 0; i < 12 * size; i++) {
     const a = Math.random() * TAU, sp = h * (0.04 + Math.random() * 0.22) * size;
     fx.add({ kind: 'fireball', x: x + Math.cos(a) * h * 0.01, y: y + Math.sin(a) * h * 0.01, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - h * 0.05, drag: 3.2, life: 0.6 + Math.random() * 0.6, r: h * (0.018 + Math.random() * 0.02) * size });

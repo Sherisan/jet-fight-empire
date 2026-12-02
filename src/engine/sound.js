@@ -196,6 +196,13 @@ export const sfx = {
     hiss(t + 0.05, { dur: 2.4, gain: 0.35, freq: 420, to: 60, attack: 0.15 });
     voice(t + 0.1, { type: 'sine', freq: 55, to: 30, dur: 1.8, gain: 0.25, attack: 0.2 });
   },
+  bombDrop() {
+    if (!live() || !gate('bomb', 0.4)) return;
+    const t = now();
+    // release clunk, then the falling whistle
+    voice(t, { type: 'triangle', freq: 180, to: 90, dur: 0.08, gain: 0.08 });
+    voice(t + 0.05, { type: 'sine', freq: 1900, to: 520, dur: 1.0, gain: 0.035, attack: 0.1 });
+  },
   flak() {
     if (!live() || !gate('flak', 0.18)) return;
     const t = now();

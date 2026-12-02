@@ -681,7 +681,7 @@ kbd { font-family: var(--font-ui); font-size: 12px; padding: 1px 7px; border: 1p
   .gamenav { order: 3; flex-basis: 100%; }
   .nav-history { order: 3; flex-basis: 100%; }
   .gamenav a, .gamenav span { padding: 6px 12px; font-size: 14px; }
-  .stage { height: clamp(250px, 70vw, 380px); }
+  .stage { height: clamp(300px, 60vh, 580px); }
   .live-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toasts { top: auto; bottom: 14px; right: 12px; }
   .kbd-hint { display: none; }
@@ -696,3 +696,26 @@ kbd { font-family: var(--font-ui); font-size: 12px; padding: 1px 7px; border: 1p
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 .fair-hash { word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+/* Phones: a bigger game, compact bet boxes */
+@media (max-width: 680px) {
+  .side-col .bets { gap: 6px; }
+  .side-col .bet-panel { padding: 6px 8px; gap: 5px; border-radius: 10px; }
+  .bet-head { margin-bottom: -2px; }
+  .bet-tag { font-size: 9px; padding: 3px 6px; }
+  .side-col .bet-row { gap: 6px; }
+  .side-col .amount { gap: 4px; }
+  .side-col .stepper { grid-template-columns: 28px minmax(0, 1fr) 28px; }
+  .side-col .stepper input { font-size: 13px; padding: 3px 2px; }
+  .side-col .chips { gap: 3px; }
+  .side-col .chip { font-size: 11px; padding: 2px 0; }
+  .side-col .btn-main { padding: 4px 6px; border-radius: 8px; }
+  .side-col .btn-verb { font-size: 14px; }
+  .side-col .btn-main small { font-size: 10px; }
+  .side-col .btn-amount { font-size: 18px; }
+  .side-col .auto-row { padding-top: 4px; gap: 4px 8px; }
+  .side-col .toggle { font-size: 12px; gap: 6px; }
+  .side-col .auto-input { padding: 0 6px 0 2px; }
+  .side-col .auto-input input { width: 46px; font-size: 12px; padding: 3px 2px; }
+  .side-col .last-result { font-size: 11px; min-height: 0; }
+}
