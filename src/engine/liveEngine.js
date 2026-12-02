@@ -41,7 +41,7 @@ export function createEngine(id, label) {
     roundId: 0,
     crashPoint: null,
     history: [],
-    bets: { A: newSlot(10), B: newSlot(50) },
+    bets: { A: newSlot(10), B: newSlot(10) },
     players: new Map(),
     myLog: [],
     mult: 1,

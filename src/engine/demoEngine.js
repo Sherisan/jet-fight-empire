@@ -75,7 +75,7 @@ export function createEngine(id, label, offsetMs = 0) {
     roundId: 1,
     crashPoint: genCrashPoint(),
     history: Array.from({ length: 30 }, genCrashPoint),
-    bets: { A: newSlot(10), B: newSlot(50) },
+    bets: { A: newSlot(10), B: newSlot(10) },
     bots: genBots(),
     myLog: [],
     mult: 1,
