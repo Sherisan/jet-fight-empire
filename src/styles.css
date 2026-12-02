@@ -719,3 +719,35 @@ kbd { font-family: var(--font-ui); font-size: 12px; padding: 1px 7px; border: 1p
   .side-col .auto-input input { width: 46px; font-size: 12px; padding: 3px 2px; }
   .side-col .last-result { font-size: 11px; min-height: 0; }
 }
+
+/* Phones: menu, logo, balance and sound buttons stay on one line */
+@media (max-width: 680px) {
+  .topbar { gap: 6px 8px; padding-left: 8px; padding-right: 8px; }
+  .topbar > .menu-btn, .brand, .wallet { order: 1; }
+  .brand { gap: 6px; min-width: 0; }
+  .brand-badge { width: 32px; height: 32px; border-radius: 9px; }
+  .brand-badge svg { width: 18px; height: 18px; }
+  .nav-title { font-size: 15px; }
+  .wallet { gap: 5px; flex-wrap: nowrap; min-width: 0; }
+  .wallet .icon-btn { width: 34px; height: 34px; padding: 0; flex: none; }
+  .balance { gap: 6px; padding: 4px 9px 4px 5px; border-radius: 10px; min-width: 0; }
+  .coin { width: 22px; height: 22px; font-size: 11px; }
+  .bal-amount { font-size: 15px; white-space: nowrap; }
+  .topbar > .menu-btn { width: 34px; height: 34px; padding: 0; flex: none; }
+}
+@media (max-width: 440px) {
+  .topbar { gap: 6px; padding-left: 6px; padding-right: 6px; }
+  .brand { gap: 5px; }
+  .brand-badge { width: 28px; height: 28px; border-radius: 8px; }
+  .brand-badge svg { width: 16px; height: 16px; }
+  .nav-title { font-size: 13px; }
+  .wallet { gap: 4px; }
+  .wallet .icon-btn, .topbar > .menu-btn { width: 30px; height: 30px; border-radius: 8px; }
+  .wallet .icon-btn svg, .topbar > .menu-btn svg { width: 16px; height: 16px; }
+  .balance { gap: 5px; padding: 3px 7px 3px 4px; }
+  .coin { width: 18px; height: 18px; font-size: 10px; }
+  .bal-amount { font-size: 13px; }
+}
+@media (max-width: 350px) {
+  .nav-title { display: none; }
+}

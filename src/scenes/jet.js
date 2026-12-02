@@ -2621,7 +2621,7 @@ export function createJetScene() {
         const hzCol = skyCols[4];
         const hb = ctx.createLinearGradient(0, horizon - h * 0.07, 0, horizon + h * 0.05);
         hb.addColorStop(0, hzCol.replace(/,1\)$/, ',0)'));
-        hb.addColorStop(0.55, hzCol.replace(/,1\)$/, ',0.32)'));
+        hb.addColorStop(0.55, hzCol.replace(/,1\)$/, ',0.14)'));
         hb.addColorStop(1, hzCol.replace(/,1\)$/, ',0)'));
         ctx.fillStyle = hb;
         ctx.fillRect(-20, horizon - h * 0.07, w + 40, h * 0.12);
@@ -2650,7 +2650,7 @@ export function createJetScene() {
             for (let i = 0; i < 4; i++) fx.add({ kind: 'tracer', x: sx, y: sy, vx: Math.cos(a) * w * 1.1, vy: Math.sin(a) * w * 1.1, life: 0.5, delay: i * 0.05, color: '#ffb36b' });
           }
         }
-        if ((s.hit || s.sink > 0) && Math.random() < (s.sink > 0 ? 0.32 : 0.16)) fx.add({ kind: 'smoke', black: true, x: p.x + (Math.random() - 0.5) * (s.sink > 0 ? 120 : 60) * p.s, y: p.y - 40 * p.s, vx: -h * 0.03 - speed * 0.5, vy: -h * 0.1, life: 2.4, r: h * 0.032 });
+        if ((s.hit || s.sink > 0) && Math.random() < (s.sink > 0 ? 0.2 : 0.09)) fx.add({ kind: 'smoke', black: true, x: p.x + (Math.random() - 0.5) * (s.sink > 0 ? 120 : 60) * p.s, y: p.y - 40 * p.s, vx: -h * 0.03 - speed * 0.5, vy: -h * 0.1, life: 2.4, r: h * 0.032 });
         if (s.sink > 0.3 && s.sink < 1.15 && Math.random() < 0.5) fx.add({ kind: 'steam', x: p.x + (Math.random() - 0.3) * 160 * p.s, y: p.y, vx: -speed * 0.5, vy: -h * 0.08, life: 1.4, r: h * 0.02 });
         if (s.sink > 0 && s.secondary > 0 && Math.random() < dt * 3) {
           s.secondary--;
@@ -3024,8 +3024,7 @@ export function createJetScene() {
 
       /* wingman and player */
       if (wing.k > 0 && wing.x < w + 200) drawFighter(ctx, wing.x, wing.y, jetSize * 0.8, crashed ? -0.3 : pitch * 0.8, 0.85, WINGMAN, false, { t: time });
-      if (v.phase === 'betting') drawFighter(ctx, px, jetY, jetSize, -0.02, 0.25 + v.betProgress * 0.6, PLAYER, false, { gear: true, t: time });
-      else if (running) drawFighter(ctx, px, jetY, jetSize, pitch, 1, PLAYER, false, { gear: v.tPhase < ROLL + 0.3, t: time });
+      const drawPlayer = v.phase === 'betting' || running;
 
       // the missile that gets us
       if (crashed && crashPos && crashFrom) {
@@ -3060,7 +3059,7 @@ export function createJetScene() {
       fx.update(dt);
       fx.each((p) => {
         // sailors and wreckage that reach the sea make a splash
-        if (p.kind === 'pyre' && Math.random() < 0.16) fx.add({ kind: 'smoke', black: true, x: p.x, y: p.y - p.r * 1.5, vx: p.vx, vy: -h * 0.08, life: 2.2, r: p.r * 1 });
+        if (p.kind === 'pyre' && Math.random() < 0.08) fx.add({ kind: 'smoke', black: true, x: p.x, y: p.y - p.r * 1.5, vx: p.vx, vy: -h * 0.08, life: 2.2, r: p.r * 1 });
         if (p.kind === 'wing' && Math.random() < 0.6) fx.add({ kind: 'fire', x: p.x, y: p.y, vx: 0, vy: 0, life: 0.3, r: p.r * 0.4 });
         if ((p.kind === 'sailor' || p.kind === 'chunk' || p.kind === 'wing') && p.floor !== undefined && p.vy > 0 && p.y > p.floor) {
           p.age = p.life;
@@ -3071,7 +3070,7 @@ export function createJetScene() {
           // burning debris: its trail is drawn as a ribbon below; now and then a puff spreads off it
           (p.hist ||= []).push([p.x, p.y]);
           if (p.hist.length > 16) p.hist.shift();
-          if (Math.random() < 0.12) fx.add({ kind: 'smoke', black: true, x: p.x, y: p.y, vx: 0, vy: -h * 0.02, life: 1.2, r: p.r * 2.2 });
+          if (Math.random() < 0.06) fx.add({ kind: 'smoke', black: true, x: p.x, y: p.y, vx: 0, vy: -h * 0.02, life: 1, r: p.r * 1.8 });
         }
       });
 
@@ -3080,11 +3079,11 @@ export function createJetScene() {
         if (p.kind === 'smoke' || p.kind === 'haze') {
           const set = p.black ? SP.smokesBlack : SP.smokes;
           if (p.sv === undefined) { p.sv = (Math.random() * 12) | 0; p.r0 = Math.random() * TAU; }
-          const r = p.r * (1.3 + k * 2.3);
+          const r = p.r * (1.2 + k * 1.8);
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(p.r0 + p.age * (p.sv % 2 ? 0.35 : -0.35));
-          ctx.globalAlpha = (p.kind === 'smoke' ? (p.black ? 0.85 : 0.75) : 0.35) * Math.min(1, k * 8) * (1 - k);
+          ctx.globalAlpha = (p.kind === 'smoke' ? (p.black ? 0.55 : 0.45) : 0.25) * Math.min(1, k * 8) * (1 - k) * (1 - k * 0.4);
           ctx.drawImage(set[p.sv % set.length], -r, -r, r * 2, r * 2);
           ctx.restore();
         } else if (p.kind === 'steam' || p.kind === 'trail') {
@@ -3093,7 +3092,7 @@ export function createJetScene() {
           ctx.drawImage(SP.puff, p.x - r, p.y - r, r * 2, r * 2);
         } else if (p.kind === 'flak') {
           const r = p.r * (1 + k * 1.5);
-          ctx.globalAlpha = 0.85 * (1 - k);
+          ctx.globalAlpha = 0.6 * (1 - k);
           ctx.drawImage(SP.smokesBlack[Math.abs(p.x | 0) % 3], p.x - r, p.y - r, r * 2, r * 2);
         } else if (p.kind === 'fireball' && k > 0.25) {
           // fireballs burn out into smoke, lit orange underneath while the fire is still hot
@@ -3105,7 +3104,7 @@ export function createJetScene() {
           ctx.rotate(p.r0 + p.age * 0.5);
           ctx.globalAlpha = 0.6 * (1 - u) * Math.min(1, u * 4);
           ctx.drawImage(SP.smokesLit[p.fv % 2], -r, -r, r * 2, r * 2);
-          ctx.globalAlpha = 0.8 * u * (1 - k * 0.55);
+          ctx.globalAlpha = 0.5 * u * (1 - k * 0.7);
           ctx.drawImage(SP.smokes[p.fv % 4], -r, -r, r * 2, r * 2);
           ctx.restore();
         }
@@ -3294,6 +3293,24 @@ export function createJetScene() {
         }
       });
 
+      // our jet flies in front of the smoke so it is always easy to see
+      if (drawPlayer) {
+        const air = v.phase === 'betting' ? 0 : clamp((v.tPhase - ROLL) / LIFT, 0, 1);
+        if (air > 0) {
+          const g = ctx.createRadialGradient(px, jetY, 0, px, jetY, jetSize * 0.75);
+          g.addColorStop(0, `rgba(200,225,255,${0.32 * air})`);
+          g.addColorStop(1, 'rgba(200,225,255,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.ellipse(px, jetY, jetSize * 0.75, jetSize * 0.4, 0, 0, TAU); ctx.fill();
+        }
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = jetSize * 0.08;
+        if (v.phase === 'betting') drawFighter(ctx, px, jetY, jetSize, -0.02, 0.25 + v.betProgress * 0.6, PLAYER, false, { gear: true, t: time });
+        else drawFighter(ctx, px, jetY, jetSize, pitch, 1, PLAYER, false, { gear: v.tPhase < ROLL + 0.3, t: time });
+        ctx.restore();
+      }
+
       // embers and ash drifting through the battle
       if (!reduced && !mini) {
         ctx.save();
@@ -3369,8 +3386,9 @@ export function createJetScene() {
 
       /* HUD: battle tally */
       if (!mini && v.phase !== 'betting') {
-        const pad = Math.max(10, h * 0.025);
-        const fs = Math.max(12, Math.round(h * 0.03));
+        const narrow = w < 520;
+        const pad = narrow ? 8 : Math.max(10, h * 0.025);
+        const fs = narrow ? 10 : Math.max(12, Math.round(h * 0.03));
         ctx.font = `700 ${fs}px "Chakra Petch", system-ui, sans-serif`;
         const items = [[jetIcon, kills.jets, 'Jets'], [shipIcon, kills.ships, 'Ships'], [missileIcon, kills.dodged, 'Dodged']];
         const iw = fs * 1.5, gap = fs * 0.9, ph = fs * 2;
