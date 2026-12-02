@@ -41,9 +41,9 @@ function zoneBlend(table, zp) {
   return Array.isArray(a) ? a.map((c, k) => mix(c, b[k], t)) : mix(a, b, t);
 }
 
-const PLAYER = { body: '#eef2f8', mid: '#b4c0d4', dark: '#66748e', accent: '#ff8a3d', insignia: 'player', glass: [127, 211, 255], code: '01' };
+const PLAYER = { body: '#d9dee6', mid: '#a2abb9', dark: '#566070', accent: '#ff8a3d', insignia: 'player', glass: [127, 211, 255], code: '01' };
 const WINGMAN = { body: '#d6dde8', mid: '#9eabc1', dark: '#56637c', accent: '#7fd3ff', insignia: 'player', glass: [127, 211, 255], code: '02', helmet: '#ffd166' };
-const PARKED = { body: '#e2e7ef', mid: '#a9b4c8', dark: '#5e6a82', accent: '#ffd166', insignia: 'player', code: '05' };
+const PARKED = { body: '#d2d7df', mid: '#9ca5b3', dark: '#535c6a', accent: '#ffd166', insignia: 'player', code: '05' };
 const ENEMY = { body: '#9a6474', mid: '#673f50', dark: '#2e1a26', accent: '#ff3b3b', insignia: 'enemy', twin: true, glass: [255, 112, 112], camo: '#5a3242', helmet: '#3a3a42' };
 const WRECK = { body: '#5a5560', mid: '#3c3842', dark: '#1e1b22', accent: '#4a2a20', insignia: null, noStores: true };
 
@@ -140,6 +140,18 @@ function drawFighter(ctx, x, y, size, angle, burn, pal, flip = false, opts = {})
       ctx.beginPath(); ctx.moveTo(dx + r, 0); ctx.lineTo(dx, -r); ctx.lineTo(dx - r, 0); ctx.lineTo(dx, r); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
+    // heat haze rippling off the exhaust
+    ctx.strokeStyle = `rgba(255,240,225,${0.09 * burn})`;
+    ctx.lineWidth = 0.8;
+    for (const off of [-5, 0, 5]) {
+      ctx.beginPath();
+      for (let k = 0; k <= 12; k++) {
+        const xx = -58 - k * L * 0.09;
+        const yy = off * (1 + k * 0.12) + Math.sin(k * 1.3 + t * 18 + off) * (0.8 + k * 0.2);
+        if (k) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy);
+      }
+      ctx.stroke();
+    }
   }
 
   // landing gear (behind the fuselage)
@@ -209,6 +221,22 @@ function drawFighter(ctx, x, y, size, angle, burn, pal, flip = false, opts = {})
   bs.addColorStop(1, 'rgba(0,0,0,0.35)');
   ctx.fillStyle = bs;
   ctx.fillRect(-60, 2, 120, 8);
+  const skyRef = ctx.createLinearGradient(0, -9, 0, -2);
+  skyRef.addColorStop(0, 'rgba(160,180,255,0.22)');
+  skyRef.addColorStop(1, 'rgba(160,180,255,0)');
+  ctx.fillStyle = skyRef;
+  ctx.fillRect(-60, -10, 120, 8);
+  const bounce = ctx.createLinearGradient(0, 4, 0, 9);
+  bounce.addColorStop(0, 'rgba(255,150,110,0)');
+  bounce.addColorStop(1, 'rgba(255,150,110,0.16)');
+  ctx.fillStyle = bounce;
+  ctx.fillRect(-60, 4, 120, 6);
+  // faint exhaust staining towards the tail
+  const soot = ctx.createLinearGradient(-52, 0, -30, 0);
+  soot.addColorStop(0, 'rgba(20,18,22,0.35)');
+  soot.addColorStop(1, 'rgba(20,18,22,0)');
+  ctx.fillStyle = soot;
+  ctx.fillRect(-52, -8, 22, 16);
   ctx.restore();
   if (pal.glass) {
     ctx.strokeStyle = RIM;
@@ -254,27 +282,30 @@ function drawFighter(ctx, x, y, size, angle, burn, pal, flip = false, opts = {})
   // pilot under a tinted canopy
   if (pal.glass) {
     ctx.fillStyle = '#20232c';
-    ctx.fillRect(17, -12.5, 2.6, 6.5);
+    ctx.fillRect(17, -11.4, 2.4, 5.4);
     ctx.fillStyle = pal.helmet || '#f2f4f8';
-    ctx.beginPath(); ctx.arc(23, -10.4, 3.3, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(23, -9.6, 2.9, 0, TAU); ctx.fill();
     ctx.fillStyle = pal.accent;
-    ctx.fillRect(20.4, -12.6, 5.2, 0.9);
+    ctx.fillRect(20.6, -11.6, 4.6, 0.8);
     ctx.fillStyle = '#16222e';
-    ctx.beginPath(); ctx.ellipse(25.3, -10, 1.9, 1.6, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(25, -9.3, 1.7, 1.4, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(160,220,255,0.7)';
-    ctx.fillRect(25.6, -10.9, 0.8, 0.6);
+    ctx.fillRect(25.3, -10.1, 0.8, 0.6);
   }
   const cg = ctx.createLinearGradient(16, -15, 32, -4);
   glassStops(cg, pal.glass || [42, 38, 48]);
   ctx.fillStyle = cg;
-  ctx.beginPath(); ctx.moveTo(9, -6.6); ctx.quadraticCurveTo(17, -15.5, 30, -12.4); ctx.quadraticCurveTo(38, -9.5, 41, -5.2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(9, -6.6); ctx.quadraticCurveTo(18, -13.8, 30, -11.6); ctx.quadraticCurveTo(38, -9, 41, -5.2); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(20,24,34,0.75)';
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(9, -6.6); ctx.quadraticCurveTo(17, -15.5, 30, -12.4); ctx.quadraticCurveTo(38, -9.5, 41, -5.2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(30, -12.4); ctx.lineTo(31, -5.8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(9, -6.6); ctx.quadraticCurveTo(18, -13.8, 30, -11.6); ctx.quadraticCurveTo(38, -9, 41, -5.2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(30, -11.6); ctx.lineTo(31, -5.8); ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = 1.3;
-  ctx.beginPath(); ctx.moveTo(13, -10); ctx.quadraticCurveTo(18, -13.9, 26, -13.2); ctx.stroke();
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(14, -9.6); ctx.quadraticCurveTo(19, -12.4, 26, -12.2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath(); ctx.moveTo(32, -10.4); ctx.quadraticCurveTo(36, -8.6, 38.5, -6.4); ctx.stroke();
 
   // near wing with flap line, near stabilizer
   const wg = ctx.createLinearGradient(0, 2, 0, 26);
@@ -291,8 +322,31 @@ function drawFighter(ctx, x, y, size, angle, burn, pal, flip = false, opts = {})
   ctx.beginPath(); ctx.moveTo(16, 3); ctx.lineTo(-22, 24); ctx.stroke();
   ctx.strokeStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath(); ctx.moveTo(-28, 6); ctx.lineTo(-31.6, 22); ctx.moveTo(-6, 6); ctx.lineTo(-26, 21); ctx.stroke();
+  const root = ctx.createLinearGradient(0, 3, 0, 8);
+  root.addColorStop(0, 'rgba(0,0,0,0.3)');
+  root.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = root;
+  ctx.beginPath(); ctx.moveTo(16, 3); ctx.lineTo(7, 8); ctx.lineTo(-30, 8); ctx.lineTo(-30, 3); ctx.closePath(); ctx.fill();
   ctx.fillStyle = pal.accent;
   ctx.beginPath(); ctx.moveTo(-21.5, 23); ctx.lineTo(-34, 23); ctx.lineTo(-34, 25.5); ctx.lineTo(-23, 25.5); ctx.closePath(); ctx.fill();
+  if (!pal.noStores) {
+    // wingtip air-to-air missile on its rail
+    ctx.fillStyle = '#3a3f4c';
+    ctx.fillRect(-35, 25.4, 12, 0.9);
+    const mg = ctx.createLinearGradient(0, 26, 0, 28.2);
+    mg.addColorStop(0, '#f2f4f8');
+    mg.addColorStop(1, '#9aa2b0');
+    ctx.fillStyle = mg;
+    rr(ctx, -38, 26.2, 16, 2, 1);
+    ctx.fill();
+    ctx.fillStyle = '#c9a24a';
+    ctx.beginPath(); ctx.moveTo(-22, 26.2); ctx.quadraticCurveTo(-19.5, 27.2, -22, 28.2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6a7080';
+    ctx.beginPath(); ctx.moveTo(-36, 26.2); ctx.lineTo(-38.5, 24.6); ctx.lineTo(-37.5, 26.2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-36, 28.2); ctx.lineTo(-38.5, 29.8); ctx.lineTo(-37.5, 28.2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(-26, 26.2, 0.9, 2);
+  }
   const tg = ctx.createLinearGradient(0, 3, 0, 14);
   tg.addColorStop(0, pal.body);
   tg.addColorStop(1, pal.mid);
@@ -543,6 +597,33 @@ function drawWarship(ctx, x, y, s, ship, time, aim, night) {
   };
   // Main gun turret: armoured gunhouse facing the target, tapered barrels that recoil,
   // a directional muzzle flash and a puff of smoke after each shot.
+  // Phased-array radar face: an octagon of dark panels with a fine grid.
+  const spy = (cx, cy, r) => {
+    ctx.fillStyle = '#2c3246';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i / 8) * TAU; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(150,170,210,0.25)';
+    ctx.lineWidth = 0.4;
+    ctx.beginPath();
+    for (let k = -2; k <= 2; k++) { ctx.moveTo(cx + k * r * 0.35, cy - r * 0.8); ctx.lineTo(cx + k * r * 0.35, cy + r * 0.8); ctx.moveTo(cx - r * 0.8, cy + k * r * 0.35); ctx.lineTo(cx + r * 0.8, cy + k * r * 0.35); }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (let i = 4; i < 7; i++) { const a = Math.PI / 8 + (i / 8) * TAU; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    ctx.stroke();
+  };
+  // Vertical launch cells flush with the deck.
+  const vls = (x0, x1) => {
+    ctx.fillStyle = '#3a405a';
+    ctx.fillRect(x0, -19.4, x1 - x0, 2.4);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x0, -19.4, x1 - x0, 0.6);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    for (let xx = x0 + 1.2; xx < x1; xx += 2.6) ctx.fillRect(xx, -18.6, 0.5, 1.6);
+  };
   const turret = (tx, ty, sz, n) => {
     const a = clamp(aim, -Math.PI + 0.2, -0.2);
     const face = Math.cos(a) < 0 ? -1 : 1;
@@ -672,6 +753,7 @@ function drawWarship(ctx, x, y, s, ship, time, aim, night) {
     ciws(40, -42);
     ciws(-17, -70);
     searchlight(8, -70);
+    spy(4, -48, 6);
     aaGun(-36, -42);
     aaGun(30, -42);
     aaGun(60, -30);
@@ -688,6 +770,8 @@ function drawWarship(ctx, x, y, s, ship, time, aim, night) {
     lifeboat(-34, -40);
     ciws(26, -36);
     searchlight(8, -60);
+    spy(-4, -44, 6.5);
+    vls(-62, -44);
     aaGun(-28, -36);
     // missile launcher: a box on a trunnion mount bolted to the deck
     const mg = ctx.createLinearGradient(43, 0, 58, 0);
@@ -725,6 +809,8 @@ function drawWarship(ctx, x, y, s, ship, time, aim, night) {
     flagLine(-12, -76, -74, -24);
     lifeboat(-28, -36);
     ciws(14, -32);
+    spy(-12, -40, 5);
+    vls(-46, -35);
     aaGun(-26, -32);
   }
 
@@ -769,6 +855,25 @@ function drawWarship(ctx, x, y, s, ship, time, aim, night) {
   for (let px = -L + 4; px < L; px += 16) { ctx.moveTo(px, -20); ctx.lineTo(px, 5); }
   ctx.moveTo(-L - 10, -6); ctx.lineTo(L, -6);
   ctx.stroke();
+  for (let i = 0; i < 10; i++) {
+    const rx = -L * 0.9 + i * L * 0.19 + Math.sin(i * 7.3 + ship.seed) * L * 0.04;
+    const len = 6 + Math.abs(Math.sin(i * 3.1 + ship.seed)) * 10;
+    const rg = ctx.createLinearGradient(0, -16, 0, -16 + len);
+    rg.addColorStop(0, 'rgba(126,66,38,0.32)');
+    rg.addColorStop(1, 'rgba(126,66,38,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(rx, -16, 1 + Math.abs(Math.sin(i * 1.7)) * 1.6, len);
+  }
+  const hr = ctx.createLinearGradient(0, -13, 0, 0);
+  hr.addColorStop(0, 'rgba(130,64,34,0.45)');
+  hr.addColorStop(1, 'rgba(130,64,34,0)');
+  ctx.fillStyle = hr;
+  ctx.fillRect(-L + 0.5, -13, 3, 13);
+  const grime = ctx.createLinearGradient(0, -5, 0, 1);
+  grime.addColorStop(0, 'rgba(36,44,34,0)');
+  grime.addColorStop(1, 'rgba(36,44,34,0.4)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(-L - 12, -5, L * 2 + 16, 6);
   const shine = ctx.createLinearGradient(-L, 0, L, 0);
   shine.addColorStop(0, 'rgba(255,220,190,0.12)');
   shine.addColorStop(0.4, 'rgba(0,0,0,0)');
@@ -848,6 +953,17 @@ function drawWarship(ctx, x, y, s, ship, time, aim, night) {
       }
     });
     ctx.restore();
+  }
+  if (!sink) {
+    ctx.fillStyle = 'rgba(238,244,255,0.75)';
+    ctx.beginPath();
+    ctx.moveTo(-L - 4, 2.5);
+    ctx.quadraticCurveTo(-L - 16, -1 + Math.sin(time * 3 + ship.seed), -L - 28, 5);
+    ctx.quadraticCurveTo(-L - 10, 6.5, -L + 12, 5.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(238,244,255,0.32)';
+    ctx.fillRect(-L + 8, 4.2, L * 1.6, 1.3);
   }
   };
 
@@ -2500,6 +2616,16 @@ export function createJetScene() {
         s.nextFire -= dt;
         if (s.nextFire < 0) { s.flash = time; s.nextFire = 1.5 + Math.random() * 3; }
       }
+      {
+        // aerial perspective: a band of haze over the far fleet
+        const hzCol = skyCols[4];
+        const hb = ctx.createLinearGradient(0, horizon - h * 0.07, 0, horizon + h * 0.05);
+        hb.addColorStop(0, hzCol.replace(/,1\)$/, ',0)'));
+        hb.addColorStop(0.55, hzCol.replace(/,1\)$/, ',0.32)'));
+        hb.addColorStop(1, hzCol.replace(/,1\)$/, ',0)'));
+        ctx.fillStyle = hb;
+        ctx.fillRect(-20, horizon - h * 0.07, w + 40, h * 0.12);
+      }
       for (const s of ships.filter((q) => q.layer === 'mid')) {
         const p = shipPos(s);
         s.x -= w * 0.02 * dt;
@@ -2524,7 +2650,7 @@ export function createJetScene() {
             for (let i = 0; i < 4; i++) fx.add({ kind: 'tracer', x: sx, y: sy, vx: Math.cos(a) * w * 1.1, vy: Math.sin(a) * w * 1.1, life: 0.5, delay: i * 0.05, color: '#ffb36b' });
           }
         }
-        if ((s.hit || s.sink > 0) && Math.random() < (s.sink > 0 ? 0.7 : 0.35)) fx.add({ kind: 'smoke', black: true, x: p.x + (Math.random() - 0.5) * (s.sink > 0 ? 120 : 60) * p.s, y: p.y - 40 * p.s, vx: -h * 0.03 - speed * 0.5, vy: -h * 0.1, life: 2.4, r: h * 0.024 });
+        if ((s.hit || s.sink > 0) && Math.random() < (s.sink > 0 ? 0.32 : 0.16)) fx.add({ kind: 'smoke', black: true, x: p.x + (Math.random() - 0.5) * (s.sink > 0 ? 120 : 60) * p.s, y: p.y - 40 * p.s, vx: -h * 0.03 - speed * 0.5, vy: -h * 0.1, life: 2.4, r: h * 0.032 });
         if (s.sink > 0.3 && s.sink < 1.15 && Math.random() < 0.5) fx.add({ kind: 'steam', x: p.x + (Math.random() - 0.3) * 160 * p.s, y: p.y, vx: -speed * 0.5, vy: -h * 0.08, life: 1.4, r: h * 0.02 });
         if (s.sink > 0 && s.secondary > 0 && Math.random() < dt * 3) {
           s.secondary--;
@@ -2934,7 +3060,7 @@ export function createJetScene() {
       fx.update(dt);
       fx.each((p) => {
         // sailors and wreckage that reach the sea make a splash
-        if (p.kind === 'pyre' && Math.random() < 0.35) fx.add({ kind: 'smoke', black: true, x: p.x, y: p.y - p.r * 1.5, vx: p.vx, vy: -h * 0.08, life: 2.2, r: p.r * 0.75 });
+        if (p.kind === 'pyre' && Math.random() < 0.16) fx.add({ kind: 'smoke', black: true, x: p.x, y: p.y - p.r * 1.5, vx: p.vx, vy: -h * 0.08, life: 2.2, r: p.r * 1 });
         if (p.kind === 'wing' && Math.random() < 0.6) fx.add({ kind: 'fire', x: p.x, y: p.y, vx: 0, vy: 0, life: 0.3, r: p.r * 0.4 });
         if ((p.kind === 'sailor' || p.kind === 'chunk' || p.kind === 'wing') && p.floor !== undefined && p.vy > 0 && p.y > p.floor) {
           p.age = p.life;
@@ -3183,13 +3309,10 @@ export function createJetScene() {
           const a = Math.sin(ph * Math.PI) * flick * (0.5 + hash(i, 456) * 0.5) * (storm > 0.6 ? 0.4 : 1);
           const r = h * (0.0018 + hash(i, 457) * 0.003);
           const cool = nightRaid > 0.5 && i % 3 === 0;
-          const eg = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
-          eg.addColorStop(0, cool ? `rgba(190,210,255,${a})` : `rgba(255,210,140,${a})`);
-          eg.addColorStop(0.3, cool ? `rgba(120,150,255,${a * 0.35})` : `rgba(255,120,50,${a * 0.35})`);
-          eg.addColorStop(1, 'rgba(255,90,40,0)');
-          ctx.fillStyle = eg;
-          ctx.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+          ctx.globalAlpha = Math.max(0, a);
+          ctx.drawImage(cool ? SP.flash : SP.fire, x - r * 4, y - r * 4, r * 8, r * 8);
         }
+        ctx.globalAlpha = 1;
         ctx.restore();
       }
 
