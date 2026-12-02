@@ -80,19 +80,6 @@ export default function Stage({ game, engine, mini = false }) {
       canvas.style.height = h + 'px';
     };
     resize();
-    // Steer the jet: it follows the mouse, or your finger on a phone.
-    const aim = (e) => {
-      if (mini || !scene.setPointer) return;
-      const r = wrap.getBoundingClientRect();
-      scene.setPointer({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
-    };
-    const letGo = (e) => { if (e.pointerType !== 'mouse') scene.setPointer?.(null); };
-    const leave = () => scene.setPointer?.(null);
-    wrap.addEventListener('pointermove', aim);
-    wrap.addEventListener('pointerdown', aim);
-    wrap.addEventListener('pointerup', letGo);
-    wrap.addEventListener('pointercancel', leave);
-    wrap.addEventListener('pointerleave', leave);
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
     let io;
@@ -134,11 +121,6 @@ export default function Stage({ game, engine, mini = false }) {
     loop();
     return () => {
       cancelAnimationFrame(raf);
-      wrap.removeEventListener('pointermove', aim);
-      wrap.removeEventListener('pointerdown', aim);
-      wrap.removeEventListener('pointerup', letGo);
-      wrap.removeEventListener('pointercancel', leave);
-      wrap.removeEventListener('pointerleave', leave);
       ro.disconnect();
       io?.disconnect();
     };
@@ -158,7 +140,7 @@ export default function Stage({ game, engine, mini = false }) {
       <div className="stage-overlay" aria-hidden="true">
         {!mini && snap.conn === 'online' && (
           <div className="ov-pills">
-            <span className="ov-pill ov-live"><i />Live · #{snap.roundId}</span>
+            <span className="ov-pill ov-live"><i />{snap.demo ? 'Demo' : 'Live'} · #{snap.roundId}</span>
             <span className="ov-pill"><PeopleIcon />{players} · {money(staked)}</span>
           </div>
         )}
@@ -172,7 +154,6 @@ export default function Stage({ game, engine, mini = false }) {
             <span className="ov-label">{game.waitLabel}</span>
             <span className="ov-count"><b ref={countRef}>6.0</b><small>s</small></span>
             {!mini && <span className="ov-bar"><i ref={barRef} /></span>}
-            {!mini && <span className="ov-tip">Move your mouse or finger over the sky to fly the jet</span>}
           </div>
         )}
         {snap.conn === 'online' && snap.phase === 'running' && (

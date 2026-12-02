@@ -27,7 +27,6 @@ const ShieldIcon = () => (<svg {...svg} width="28" height="28"><path d="M12 3l8 
 const steps = (betSeconds) => [
   [CarrierIcon, 'Bet while the jet waits on the carrier', `You have ${betSeconds} seconds to place up to two bets. A bet placed mid-flight joins the next round.`],
   [JetIcon, 'Launch into the sea battle', 'The jet takes off and the strike multiplier climbs from 1.00×.'],
-  [JetIcon, 'Fly the jet yourself', 'Move your mouse, or drag your finger on a phone, and the jet follows. It doesn’t change when the round ends.'],
   [CashIcon, 'Cash out before you’re shot down', 'Win your bet × the multiplier. If a missile hits first, the bet is lost.'],
   [AutoIcon, 'Let it fly on its own', 'Auto bet repeats your bet every round. Auto cash-out takes the win at your target.'],
 ];

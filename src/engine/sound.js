@@ -1,4 +1,4 @@
-// Synthesized sound kit and battle soundtrack (Web Audio). No audio files needed.
+// Synthesized sound kit, battle ambience and cinematic score (Web Audio). No audio files needed.
 const KEY = 'jetfightempire.v1.muted';
 const MUSIC_KEY = 'jetfightempire.v1.music';
 const VOL_KEY = 'jetfightempire.v1.volume';
@@ -45,7 +45,7 @@ function applyLevels() {
   if (!ctx) return;
   const t = ctx.currentTime;
   master.gain.setTargetAtTime(muted ? 0 : volume, t, 0.05);
-  musicBus.gain.setTargetAtTime(musicOn ? 0.4 : 0, t, 0.1);
+  musicBus.gain.setTargetAtTime(musicOn ? 0.45 : 0, t, 0.1);
   sfxBus.gain.setTargetAtTime(1, t, 0.05);
 }
 
@@ -205,75 +205,193 @@ export const sfx = {
 };
 
 /* ───────── Soundtrack ───────── */
-// D-minor battle theme. Betting: snare roll and a low pulse on the carrier deck.
-// Flying: driving drums and bass that speed up and add brass and lead lines as
-// the multiplier climbs. A jet engine drone runs underneath while airborne.
+// Cinematic war score in D minor, played in a big hall (reverb): string
+// ostinato, war drums, a horn theme and a choir that build zone by zone as the
+// multiplier climbs. Under the music runs a battle soundscape: sea swell, wind
+// that rises in the storm, the carrier deck hum before launch and distant
+// artillery rumbling across the water.
 
-const PROG = [
-  { root: 38, chord: [62, 65, 69] }, // Dm
-  { root: 34, chord: [58, 62, 65] }, // Bb
-  { root: 36, chord: [60, 64, 67] }, // C
-  { root: 33, chord: [57, 61, 64] }, // A
+const CHORDS = [
+  { root: 38, tri: [62, 65, 69] }, // Dm
+  { root: 34, tri: [58, 62, 65] }, // Bb
+  { root: 41, tri: [60, 65, 69] }, // F
+  { root: 36, tri: [60, 64, 67] }, // C
+  { root: 38, tri: [62, 65, 69] }, // Dm
+  { root: 34, tri: [58, 62, 65] }, // Bb
+  { root: 36, tri: [60, 64, 67] }, // C
+  { root: 33, tri: [61, 64, 69] }, // A
 ];
-const BASS = [0, null, 0, 0, null, 0, 12, null, 0, null, 0, 0, 10, null, 12, null];
-const ARP = [0, 1, 2, 1, 0, 2, 1, 2];
+// string ostinato: which chord tone plays on each 16th
+const OST = [0, 0, 2, 0, 1, 0, 2, 1, 0, 0, 2, 0, 1, 2, 1, 2];
+// heroic horn theme over the 8 bars: [bar, 16th, note, length in 16ths]
+const THEME = [
+  [0, 0, 62, 8], [0, 8, 69, 8],
+  [1, 0, 70, 6], [1, 6, 69, 2], [1, 8, 67, 8],
+  [2, 0, 65, 8], [2, 8, 69, 8],
+  [3, 0, 67, 12], [3, 12, 64, 4],
+  [4, 0, 62, 8], [4, 8, 74, 8],
+  [5, 0, 72, 4], [5, 4, 70, 4], [5, 8, 69, 8],
+  [6, 0, 67, 8], [6, 8, 64, 8],
+  [7, 0, 61, 8], [7, 8, 64, 4], [7, 12, 69, 4],
+];
+// the carrier's call to launch, while bets are placed
+const FANFARE = [[0, 62, 3], [3, 62, 1], [4, 69, 4], [8, 67, 3], [11, 65, 1], [12, 69, 4]];
+
+// A held note with a soft swell and release, optional vibrato (horns, strings, choir).
+function sustain(t, { freq, dur, gain, attack = 0.1, release = 0.25, type = 'sawtooth', cutoff = 1400, q = 0.7, detune = 0, vibrato = 0, bus = musicBus, formant = 0 }) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.value = freq;
+  o.detune.value = detune;
+  let lfo = null;
+  if (vibrato) {
+    lfo = ctx.createOscillator();
+    lfo.frequency.value = 5 + Math.random() * 0.6;
+    const depth = ctx.createGain();
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(vibrato, t + Math.min(dur * 0.6, 0.5));
+    lfo.connect(depth).connect(o.detune);
+  }
+  const f = ctx.createBiquadFilter();
+  f.type = formant ? 'bandpass' : 'lowpass';
+  f.frequency.value = formant || cutoff;
+  f.Q.value = formant ? 2.2 : q;
+  const g = ctx.createGain();
+  const end = t + Math.max(dur, attack + 0.02);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + attack);
+  g.gain.setValueAtTime(gain, Math.max(t + attack, end - release));
+  g.gain.linearRampToValueAtTime(0, end);
+  o.connect(f).connect(g).connect(bus);
+  o.start(t);
+  o.stop(end + 0.05);
+  if (lfo) { lfo.start(t); lfo.stop(end + 0.05); }
+}
+
+// Hall reverb: a decaying burst of stereo noise as the impulse response.
+function makeHall(seconds) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+  }
+  return ir;
+}
+
+// A looping filtered-noise bed with a slow swell (sea, wind).
+function noiseBed({ type, freq, q, gain, lfoRate, lfoDepth }) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.value = gain;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = lfoRate;
+  const lg = ctx.createGain();
+  lg.gain.value = lfoDepth;
+  lfo.connect(lg).connect(g.gain);
+  src.connect(f).connect(g).connect(sfxBus);
+  src.start(0, Math.random() * 1.5);
+  lfo.start();
+  return { g, f };
+}
 
 export const music = (() => {
   let mode = 'off';
   let mult = 1;
   let step = 0, bar = 0, nextTime = 0, timer = null;
-  let engine = null;
+  let engine = null, amb = null, lastLvl = 1, nextBoom = 0, hall = null;
 
-  const bpm = () => (mode === 'running' ? 120 + Math.min(40, Math.log(Math.max(1, mult)) * 14) : 100);
+  const level = () => (mult >= 50 ? 5 : mult >= 10 ? 4 : mult >= 5 ? 3 : mult >= 2 ? 2 : 1);
+  const bpm = () => (mode === 'running' ? 112 + level() * 6 : 96);
 
-  function kick(t) { voice(t, { freq: 150, to: 42, dur: 0.3, gain: 0.9, bus: musicBus }); }
-  function snare(t, g = 0.3) {
-    hiss(t, { dur: 0.16, gain: g, type: 'bandpass', freq: 1900, q: 0.7, bus: musicBus });
-    voice(t, { type: 'triangle', freq: 200, to: 150, dur: 0.08, gain: g * 0.55, bus: musicBus });
+  // instruments
+  function strings(t, n, len, g = 0.05) {
+    for (const d of [-9, 9]) sustain(t, { freq: mtof(n), dur: len, gain: g, attack: 0.008, release: len * 0.6, cutoff: 2600, q: 0.9, detune: d });
   }
-  function hat(t, open) { hiss(t, { dur: open ? 0.22 : 0.04, gain: open ? 0.08 : 0.07, type: 'highpass', freq: 7500, bus: musicBus }); }
-  function bass(t, n, len) {
-    voice(t, { type: 'sawtooth', freq: mtof(n), dur: len, gain: 0.22, attack: 0.005, filter: { freq: 1200, to: 240, q: 4 }, bus: musicBus });
-    voice(t, { type: 'sine', freq: mtof(n - 12), dur: len, gain: 0.2, bus: musicBus });
+  function lowStrings(t, n, len, g = 0.06) {
+    for (const d of [-6, 6]) sustain(t, { freq: mtof(n), dur: len, gain: g, attack: 0.35, release: 0.6, cutoff: 900, detune: d, vibrato: 4 });
   }
-  function brass(t, notes, len) {
+  function horn(t, n, len, g = 0.075) {
+    sustain(t, { freq: mtof(n), dur: len, gain: g, attack: 0.07, release: 0.18, cutoff: 1300, q: 1.2, vibrato: 9 });
+    sustain(t, { freq: mtof(n), dur: len, gain: g * 0.5, attack: 0.07, release: 0.18, type: 'triangle', cutoff: 2000 });
+  }
+  function choir(t, notes, len, g = 0.03) {
     notes.forEach((n) => {
-      voice(t, { type: 'sawtooth', freq: mtof(n), dur: len, gain: 0.045, attack: 0.03, filter: { freq: 2200, to: 700, q: 1.5 }, bus: musicBus, detune: -7 });
-      voice(t, { type: 'sawtooth', freq: mtof(n), dur: len, gain: 0.045, attack: 0.03, filter: { freq: 2200, to: 700, q: 1.5 }, bus: musicBus, detune: 7 });
+      for (const [d, fm] of [[-7, 750], [7, 1150]]) sustain(t, { freq: mtof(n), dur: len, gain: g, attack: 0.7, release: 0.9, type: 'sawtooth', detune: d, vibrato: 7, formant: fm });
     });
   }
-  function pad(t, notes, len) { notes.forEach((n) => voice(t, { type: 'triangle', freq: mtof(n - 12), dur: len, gain: 0.04, attack: 0.4, bus: musicBus })); }
-  function lead(t, n) { voice(t, { type: 'square', freq: mtof(n), dur: 0.12, gain: 0.032, filter: { freq: 3200 }, bus: musicBus }); }
+  function taiko(t, g = 0.8) {
+    voice(t, { freq: 96, to: 46, dur: 0.6, gain: g, bus: musicBus });
+    hiss(t, { dur: 0.22, gain: g * 0.35, freq: 420, to: 120, bus: musicBus });
+  }
+  function timpani(t, n, g = 0.55) {
+    voice(t, { freq: mtof(n) * 1.02, to: mtof(n), dur: 1.4, gain: g, bus: musicBus });
+    hiss(t, { dur: 0.1, gain: g * 0.2, freq: 900, to: 300, bus: musicBus });
+  }
+  function snare(t, g = 0.12) {
+    hiss(t, { dur: 0.12, gain: g, type: 'bandpass', freq: 2100, q: 0.8, bus: musicBus });
+    voice(t, { type: 'triangle', freq: 210, to: 160, dur: 0.06, gain: g * 0.4, bus: musicBus });
+  }
+  function cymbal(t, swell = false) {
+    hiss(t, { dur: swell ? 1.6 : 2.2, gain: swell ? 0.09 : 0.11, type: 'highpass', freq: 5200, attack: swell ? 1.2 : 0.005, bus: musicBus });
+  }
 
   function schedule(t) {
-    const ch = PROG[bar % 4];
+    const ch = CHORDS[bar % 8];
     const s16 = 60 / bpm() / 4;
     if (mode === 'betting') {
-      // military snare roll building towards launch
-      if (step % 2 === 0 || bar % 2 === 1) snare(t, step % 4 === 0 ? 0.16 : 0.07);
-      if (step === 0 || step === 8) bass(t, ch.root, s16 * 3);
-      if (step === 0) pad(t, ch.chord, s16 * 16);
-      if (step === 0 && bar % 2 === 0) kick(t);
+      // tension on the deck: pulsing low strings, a military snare roll and the launch fanfare
+      if (step % 2 === 0) strings(t, ch.root + 12, s16 * 1.5, 0.035);
+      if (step === 0) lowStrings(t, ch.root, s16 * 16, 0.05);
+      if (step % 2 === 0 || bar % 2 === 1) snare(t, step % 4 === 0 ? 0.09 : 0.045);
+      if (step === 0) taiko(t, 0.45);
+      if (bar % 2 === 1) for (const [s, n, l] of FANFARE) if (s === step) horn(t, n, s16 * l, 0.06);
     } else if (mode === 'running') {
-      const lvl = mult >= 10 ? 4 : mult >= 5 ? 3 : mult >= 2 ? 2 : 1;
-      if ([0, 6, 8, 11].includes(step)) kick(t);
-      if (step === 4 || step === 12) snare(t);
-      if (lvl >= 4 && bar % 4 === 3 && step >= 12) snare(t, 0.22);
-      if (step % 2 === 0) hat(t, step === 14);
-      else if (lvl >= 3) hat(t, false);
-      const b = BASS[step];
-      if (b !== null) bass(t, ch.root + b, s16 * 1.6);
-      if (lvl >= 2 && (step === 0 || step === 10)) brass(t, ch.chord, s16 * 3);
-      if (lvl >= 3 && step % 2 === 0) lead(t, ch.chord[ARP[(step / 2) % 8]] + 12);
-      if (lvl >= 4 && step % 2 === 1) lead(t, ch.chord[ARP[((step - 1) / 2 + 3) % 8]] + 24);
+      const lvl = level();
+      if (lvl > lastLvl) { cymbal(t, true); timpani(t + s16 * 4, ch.root + 12, 0.6); }
+      lastLvl = lvl;
+      // driving string ostinato, doubled an octave up from the fleet onwards
+      strings(t, ch.tri[OST[step]] - 12, s16 * 0.9, 0.042);
+      if (lvl >= 3) strings(t, ch.tri[OST[step]], s16 * 0.9, 0.026);
+      if (step === 0) lowStrings(t, ch.root, s16 * 16, 0.055);
+      // war drums
+      const hits = lvl >= 3 ? [0, 3, 6, 8, 11, 14] : lvl >= 2 ? [0, 6, 8] : [0, 8];
+      if (hits.includes(step)) taiko(t, step === 0 ? 0.85 : 0.6);
+      if (lvl >= 2 && (step === 4 || step === 12)) snare(t, 0.1);
+      if (lvl >= 4 && bar % 2 === 1 && step >= 12) snare(t, 0.08);
+      if (lvl >= 4 && step === 0) timpani(t, ch.root + 12, 0.4);
+      if (lvl >= 3 && step === 0 && bar % 4 === 0) cymbal(t);
+      // the horn theme from the dogfight, an octave up for the night raid
+      if (lvl >= 2) for (const [b, s, n, l] of THEME) if (b === bar % 8 && s === step) horn(t, n + (lvl >= 5 ? 12 : 0), s16 * l);
+      // choir over the storm and the night
+      if (lvl >= 4 && step === 0) choir(t, lvl >= 5 ? ch.tri.map((n) => n + 12) : ch.tri, s16 * 16, lvl >= 5 ? 0.028 : 0.024);
     }
     step = (step + 1) % 16;
     if (step === 0) bar++;
     return s16;
   }
 
+  // distant artillery rolling across the water
+  function rumble() {
+    if (!live() || mode === 'off') return;
+    const t = now();
+    const far = 0.5 + Math.random() * 0.5;
+    voice(t, { freq: 52 + Math.random() * 14, to: 28, dur: 1.4, gain: 0.16 * far, attack: 0.04 });
+    hiss(t, { dur: 1.6, gain: 0.12 * far, freq: 380, to: 70, attack: 0.05 });
+    const lvl = mode === 'running' ? level() : 0;
+    nextBoom = t + (mode === 'running' ? (1.6 + Math.random() * 3) / (1 + lvl * 0.25) : 4 + Math.random() * 5);
+  }
+
   function tick() {
-    if (!ctx || ctx.state !== 'running' || mode === 'off' || mode === 'crashed') return;
+    if (!ctx || ctx.state !== 'running' || mode === 'off') return;
+    if (now() >= nextBoom) rumble();
+    if (mode === 'crashed') return;
     if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
     while (nextTime < ctx.currentTime + 0.12) nextTime += schedule(nextTime);
   }
@@ -285,7 +403,7 @@ export const music = (() => {
     node.srcs.forEach((s) => { try { s.stop(t + 0.5); } catch {} });
   }
 
-  // Jet engine drone: filtered noise plus a low turbine whine that rises with the multiplier.
+  // Jet engine: a roaring noise band and a turbine whine that rise with the multiplier.
   function startEngine() {
     if (engine || !ctx) return;
     const src = ctx.createBufferSource();
@@ -293,18 +411,24 @@ export const music = (() => {
     src.loop = true;
     const f = ctx.createBiquadFilter();
     f.type = 'bandpass';
-    f.frequency.value = 700;
-    f.Q.value = 0.8;
+    f.frequency.value = 600;
+    f.Q.value = 0.7;
+    const rumbleF = ctx.createBiquadFilter();
+    rumbleF.type = 'lowpass';
+    rumbleF.frequency.value = 160;
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
     o.frequency.value = 140;
     const of = ctx.createBiquadFilter();
     of.type = 'lowpass';
-    of.frequency.value = 700;
+    of.frequency.value = 600;
     const g = ctx.createGain();
     g.gain.value = 0.0001;
-    g.gain.setTargetAtTime(0.05, ctx.currentTime, 0.3);
+    g.gain.setTargetAtTime(0.045, ctx.currentTime, 0.3);
+    const rg = ctx.createGain();
+    rg.gain.value = 0.9;
     src.connect(f).connect(g);
+    src.connect(rumbleF).connect(rg).connect(g);
     o.connect(of).connect(g);
     g.connect(sfxBus);
     src.start();
@@ -312,16 +436,59 @@ export const music = (() => {
     engine = { g, f, o, srcs: [src, o] };
   }
 
+  // The always-on bed: sea, wind and the carrier's deck hum.
+  function startAmbience() {
+    if (amb || !ctx) return;
+    const sea = noiseBed({ type: 'lowpass', freq: 420, q: 0.6, gain: 0.05, lfoRate: 0.09, lfoDepth: 0.035 });
+    const wind = noiseBed({ type: 'bandpass', freq: 900, q: 0.5, gain: 0.012, lfoRate: 0.05, lfoDepth: 0.01 });
+    const hum = ctx.createGain();
+    hum.gain.value = 0.0001;
+    for (const [fq, gg] of [[55, 0.6], [110, 0.25], [165, 0.1]]) {
+      const o = ctx.createOscillator();
+      o.frequency.value = fq;
+      const og = ctx.createGain();
+      og.gain.value = gg;
+      o.connect(og).connect(hum);
+      o.start();
+    }
+    const hf = ctx.createBiquadFilter();
+    hf.type = 'lowpass';
+    hf.frequency.value = 220;
+    hum.connect(hf).connect(sfxBus);
+    amb = { sea, wind, hum };
+  }
+
+  // Hall reverb on the music, a touch on the effects too.
+  function startHall() {
+    if (hall || !ctx) return;
+    const conv = ctx.createConvolver();
+    conv.buffer = makeHall(2.8);
+    const wet = ctx.createGain();
+    wet.gain.value = 0.34;
+    musicBus.connect(conv);
+    const sfxSend = ctx.createGain();
+    sfxSend.gain.value = 0.25;
+    sfxBus.connect(sfxSend).connect(conv);
+    conv.connect(wet).connect(master);
+    hall = conv;
+  }
+
   function stinger() {
     const t = ctx.currentTime + 0.05;
-    [62, 58, 57, 50].forEach((n, i) => voice(t + i * 0.09, { type: 'sawtooth', freq: mtof(n), dur: 0.5, gain: 0.05, filter: { freq: 1800, to: 400 }, bus: musicBus }));
-    voice(t, { type: 'sine', freq: mtof(26), dur: 1.4, gain: 0.3, bus: musicBus });
+    timpani(t, 38, 0.8);
+    taiko(t, 0.9);
+    cymbal(t);
+    [[50, 57, 62], [49, 56, 61]].forEach((c, i) => c.forEach((n) => horn(t + 0.25 + i * 0.45, n, i ? 1.6 : 0.42, 0.06)));
+    lowStrings(t + 0.25, 26, 2.4, 0.09);
   }
 
   function apply(prev) {
     if (!ctx || ctx.state !== 'running') return;
+    startHall();
+    startAmbience();
+    if (amb) amb.hum.gain.setTargetAtTime(mode === 'betting' ? 0.05 : 0.0001, ctx.currentTime, 0.6);
     if (mode === 'running') startEngine(); else { stopLoop(engine); engine = null; }
-    if (mode === 'running' && prev !== 'running') { step = 0; bar = 0; nextTime = ctx.currentTime + 0.05; }
+    if (mode === 'running' && prev !== 'running') { step = 0; bar = 0; lastLvl = 1; nextTime = ctx.currentTime + 0.05; }
     if (mode === 'betting' && prev !== 'betting') { step = 0; bar = 0; nextTime = ctx.currentTime + 0.05; }
     if (mode === 'crashed' && prev === 'running' && musicOn && !muted) stinger();
   }
@@ -336,11 +503,18 @@ export const music = (() => {
     },
     setMult(m) {
       mult = m;
-      if (engine && ctx) {
-        const k = Math.min(1, Math.log(Math.max(1, m)) / Math.log(20));
-        const t = ctx.currentTime;
-        engine.f.frequency.setTargetAtTime(700 + k * 1600, t, 0.3);
+      if (!ctx) return;
+      const k = Math.min(1, Math.log(Math.max(1, m)) / Math.log(20));
+      const t = ctx.currentTime;
+      if (engine) {
+        engine.f.frequency.setTargetAtTime(600 + k * 1500, t, 0.3);
         engine.o.frequency.setTargetAtTime(140 + k * 160, t, 0.3);
+      }
+      // the wind picks up into the storm front
+      if (amb) {
+        const storm = m >= 10 ? 1 : m >= 5 ? 0.5 : 0;
+        amb.wind.g.gain.setTargetAtTime(0.012 + storm * 0.03, t, 1);
+        amb.wind.f.frequency.setTargetAtTime(900 + storm * 500, t, 1);
       }
     },
     _start() {

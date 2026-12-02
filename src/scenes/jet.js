@@ -1770,7 +1770,9 @@ export function createJetScene() {
   let nextEnemy = 2, nextFlak = 1, nextAttack = 1.5, nextShipMid = 0, nextShipFar = 0, nextSam = 3, nextBalloon = 2.5, nextBolt = 3;
   let jetY = 0, jetVy = 0, dodge = 0, shooter = 0;
   // Player steering: pointer position as fractions of the stage (null = autopilot).
-  let pointer = null, jetXf = 0.3;
+  let pointer = null, jetXf = 0.3, lastPx = null, liftX = 0;
+  // take-off: roll down the deck to the bow, then lift off and climb
+  const ROLL = 1.3, LIFT = 1.2, AIRBORNE = ROLL + LIFT;
   const wing = { x: 0, y: 0, k: 0 };
   let flashT = -9, bolt = null;
   let SP = null, flashes = [], farJet = null, nextFarJet = 4, chutes = [];
@@ -1797,13 +1799,13 @@ export function createJetScene() {
       time += dt;
       const horizon = h * 0.6;
       const jetSize = clamp(h * 0.15, 40, 110);
-      const steering = v.phase === 'running' && v.tPhase >= 1.4 && pointer && !mini;
+      const steering = v.phase === 'running' && v.tPhase >= AIRBORNE && pointer && !mini;
       if (v.phase === 'betting') jetXf = 0.3;
       else if (v.phase === 'running') {
         const goal = steering ? clamp(pointer.x, 0.1, 0.72) : 0.3;
         jetXf += (goal - jetXf) * Math.min(1, dt * (steering ? 5 : 1.2));
       }
-      const px = w * jetXf;
+      let px = w * jetXf;
       const deckY = h * 0.78;
       const running = v.phase === 'running';
       const crashed = v.phase === 'crashed';
@@ -1824,6 +1826,7 @@ export function createJetScene() {
         }
         if (crashed && lastPhase === 'running') {
           crashTime = time;
+          if (lastPx !== null) px = lastPx;
           crashPos = [px, jetY];
           const l = launcherOnScreen();
           crashFrom = l ? launcherAt(l) : [px + w * 0.25, h + 10];
@@ -1865,11 +1868,25 @@ export function createJetScene() {
       let pitch = -0.02;
       if (v.phase === 'betting') { jetY = deckJetY; jetVy = 0; dodge = 0; }
       else if (running) {
-        if (v.tPhase < 1.4) {
-          const ny = lerp(deckJetY, cruise, easeOut(v.tPhase / 1.4));
+        if (v.tPhase < ROLL) {
+          // full power down the deck, faster and faster, to the edge of the bow
+          const k = v.tPhase / ROLL;
+          const rel = lerp(w * 0.3 - carrierRestX, 222 * carrierS - jetSize * 0.45, k * k);
+          px = carrierRestX - sinceStart + rel;
+          liftX = px;
+          jetY = deckJetY;
+          jetVy = 0;
+          pitch = -0.02 - 0.06 * k;
+          if (!reduced && Math.random() < 0.6) fx.add({ kind: 'steam', x: px - jetSize * 0.55, y: deckJetY + jetSize * 0.2, vx: -h * 0.2 * (0.5 + k), vy: -h * (0.02 + Math.random() * 0.04), life: 0.8, r: h * (0.008 + Math.random() * 0.01) });
+        } else if (v.tPhase < AIRBORNE) {
+          // off the bow: nose up, climb out and settle into the battle
+          const e = (v.tPhase - ROLL) / LIFT;
+          const ey = e * e * (3 - 2 * e);
+          px = lerp(liftX, w * jetXf, easeOut(e));
+          const ny = lerp(deckJetY, cruise, ey);
           jetVy = dt > 0 ? (ny - jetY) / dt : 0;
           jetY = ny;
-          pitch = -0.35 * (1 - v.tPhase / 1.4);
+          pitch = -0.32 * Math.sin(Math.PI * Math.min(1, e * 1.15));
         } else {
           let tgt = (steering ? pointer.y * h : cruise) + dodge;
           for (const b of balloons) {
@@ -1883,6 +1900,7 @@ export function createJetScene() {
         }
         dodge *= Math.exp(-dt * 1.4);
       }
+      lastPx = px;
 
       ctx.save();
       if (crashed && !reduced) {
@@ -2711,7 +2729,7 @@ export function createJetScene() {
       /* wingman and player */
       if (wing.k > 0 && wing.x < w + 200) drawFighter(ctx, wing.x, wing.y, jetSize * 0.8, crashed ? -0.3 : pitch * 0.8, 0.85, WINGMAN, false, { t: time });
       if (v.phase === 'betting') drawFighter(ctx, px, jetY, jetSize, -0.02, 0.25 + v.betProgress * 0.6, PLAYER, false, { gear: true, t: time });
-      else if (running) drawFighter(ctx, px, jetY, jetSize, pitch, 1, PLAYER, false, { gear: v.tPhase < 0.7, t: time });
+      else if (running) drawFighter(ctx, px, jetY, jetSize, pitch, 1, PLAYER, false, { gear: v.tPhase < ROLL + 0.3, t: time });
 
       // the missile that gets us
       if (crashed && crashPos && crashFrom) {
