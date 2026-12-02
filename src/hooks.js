@@ -39,4 +39,7 @@ export function useReducedMotion() {
 export const money = (n) =>
   Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// Money in South African rand: R1,234.56
+export const rand = (n) => 'R' + money(n);
+
 export const tier = (m) => (m >= 10 ? 'high' : m >= 2 ? 'mid' : 'low');

@@ -2394,19 +2394,7 @@ export function createJetScene() {
         }
       }
 
-      /* obstacles: barrage balloons the jet must climb over */
-      if (running && !mini && v.tPhase > 2) {
-        nextBalloon -= dt;
-        if (nextBalloon <= 0) {
-          nextBalloon = (3 + Math.random() * 3.5) / (1 + Math.log(v.mult) * 0.25);
-          balloons.push({ x: w + jetSize * 2, y: h * (0.36 + Math.random() * 0.11), r: jetSize * (0.28 + Math.random() * 0.08), seed: Math.random() * 10 });
-        }
-      }
-      for (const b of balloons) {
-        b.x -= speed * dt;
-        drawBalloon(ctx, b, h, time, n);
-      }
-      balloons = balloons.filter((b) => b.x > -jetSize * 3);
+      // (no barrage balloons: the sky is kept clear for the dogfight)
 
       /* enemy fighters, in formations */
       if (running && !mini) {

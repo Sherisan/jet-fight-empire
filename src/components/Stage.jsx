@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useEngine, useReducedMotion, tier, money } from '../hooks';
+import { useEngine, useReducedMotion, tier, rand } from '../hooks';
 import { ZONES, zonePos } from '../zones';
 
 const PeopleIcon = () => (
@@ -40,7 +40,7 @@ function WinPops({ log }) {
   return [pop].map((p) => (
     <div key={p.id} className="win-pop">
       <span className="win-pop-label">{p.count > 1 ? `Cashed out ×${p.count}` : 'Cashed out'}</span>
-      <span className="win-pop-amount">+{p.win.toFixed(2)}</span>
+      <span className="win-pop-amount">+{rand(p.win)}</span>
       <span className="win-pop-at">at {p.at.toFixed(2)}×</span>
       {COINS.map((c, k) => (
         <i key={k} className="win-coin" style={{ '--x': `${c.x}px`, '--y': `${c.y}px`, '--r': `${c.r}deg`, animationDelay: `${c.delay}ms` }} />
@@ -141,7 +141,7 @@ export default function Stage({ game, engine, mini = false }) {
         {!mini && snap.conn === 'online' && (
           <div className="ov-pills">
             <span className="ov-pill ov-live"><i />{snap.demo ? 'Demo' : 'Live'} · #{snap.roundId}</span>
-            <span className="ov-pill"><PeopleIcon />{players} · {money(staked)}</span>
+            <span className="ov-pill"><PeopleIcon />{players} · {rand(staked)}</span>
           </div>
         )}
         {snap.conn !== 'online' && (

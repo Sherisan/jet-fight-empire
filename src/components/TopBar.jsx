@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useBalance, useMuted, useMusic, useEngine, money } from '../hooks';
+import { useBalance, useMuted, useMusic, useEngine, rand } from '../hooks';
 import History from './History';
 import { engines } from '../engine/engine';
 import Menu, { MenuIcon } from './Menu';
@@ -57,10 +57,10 @@ export default function TopBar() {
       </div>
       <div className="wallet">
         <div className="balance" aria-live="polite">
-          <span className="coin" aria-hidden="true">$</span>
+          <span className="coin" aria-hidden="true">R</span>
           <span className="bal-text">
             <span className="bal-label">Balance{wallet.currency() ? ` (${wallet.currency()})` : ''}</span>
-            <span className="bal-amount">{balance === null ? '—' : money(balance)}</span>
+            <span className="bal-amount">{balance === null ? '—' : rand(balance)}</span>
           </span>
         </div>
         <button className="icon-btn" onClick={() => { unlockAudio(); sound.toggleMusic(); }} aria-pressed={musicOn} aria-label={musicOn ? 'Turn music off' : 'Turn music on'}>

@@ -350,6 +350,13 @@ main:focus { outline: none; }
   background: var(--bg2); border: 1px solid var(--line); border-radius: 14px;
   padding: 14px; display: flex; flex-direction: column; gap: 12px;
 }
+.bet-head { display: flex; align-items: center; margin-bottom: -4px; }
+.bet-tag {
+  font-size: 11px; font-weight: 800; line-height: 1; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); padding: 4px 9px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line);
+}
+.status-live .bet-tag { color: var(--cash); border-color: color-mix(in srgb, var(--cash) 55%, var(--line)); }
+.status-pending .bet-tag { color: #ff9a8a; }
 .bet-panel.status-live { border-color: color-mix(in srgb, var(--cash) 55%, var(--line)); }
 .bet-panel.status-pending { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
 .bet-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 12px; align-items: stretch; }

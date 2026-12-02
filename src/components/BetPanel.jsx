@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useEngine, useBalance, money } from '../hooks';
+import { useEngine, useBalance, rand } from '../hooks';
 import { unlockAudio } from '../engine/sound';
 
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -14,12 +14,12 @@ function LiveWin({ engine, slot }) {
       raf = requestAnimationFrame(loop);
       const v = engine.view(performance.now());
       const m = Math.floor(v.mult * 100) / 100;
-      if (ref.current) ref.current.textContent = money(engine.liveStake(slot) * m);
+      if (ref.current) ref.current.textContent = rand(engine.liveStake(slot) * m);
     };
     loop();
     return () => cancelAnimationFrame(raf);
   }, [engine, slot]);
-  return <strong ref={ref} className="btn-amount">0.00</strong>;
+  return <strong ref={ref} className="btn-amount">R0.00</strong>;
 }
 
 function Toggle({ id, checked, onChange, label, disabled }) {
@@ -81,13 +81,13 @@ export default function BetPanel({ engine, slot, index }) {
     button = (
       <button className="btn btn-main btn-cancel" onClick={act} data-slot={slot}>
         <span className="btn-verb">Cancel bet</span>
-        <small>{s.phase === 'betting' && !b.queued ? `${money(b.stake)} in this round` : 'Waiting for the next round'}</small>
+        <small>{s.phase === 'betting' && !b.queued ? `${rand(b.stake)} in this round` : 'Waiting for the next round'}</small>
       </button>
     );
   } else {
     button = (
       <button className="btn btn-main btn-bet" onClick={act} data-slot={slot} disabled={short || b.busy || s.conn !== 'online'}>
-        <span className="btn-verb">Bet {money(b.amount)}</span>
+        <span className="btn-verb">Bet {rand(b.amount)}</span>
         <small>{s.conn !== 'online' ? 'Connecting…' : short ? 'Not enough balance' : s.phase === 'betting' ? 'Joins this round' : 'Joins the next round'}</small>
       </button>
     );
@@ -95,6 +95,7 @@ export default function BetPanel({ engine, slot, index }) {
 
   return (
     <section className={`bet-panel status-${b.status}`} aria-label={`Bet ${index}`}>
+      <div className="bet-head"><span className="bet-tag">Bet {index}</span></div>
       <div className="bet-row">
         <div className="amount">
           <label className="sr-only" htmlFor={`${uid}-amt`}>Bet amount</label>
@@ -103,7 +104,7 @@ export default function BetPanel({ engine, slot, index }) {
             <input
               id={`${uid}-amt`}
               inputMode="decimal"
-              value={draft}
+              value={editing ? draft : `R${draft}`}
               disabled={locked}
               onFocus={() => setEditing(true)}
               onChange={(e) => setDraft(e.target.value.replace(/[^0-9.,]/g, ''))}
@@ -114,7 +115,7 @@ export default function BetPanel({ engine, slot, index }) {
           </div>
           <div className="chips">
             {CHIPS.map((c) => (
-              <button key={c} className={`chip${b.amount === c ? ' on' : ''}`} disabled={locked} onClick={() => setAmount(c)}>{c}</button>
+              <button key={c} className={`chip${b.amount === c ? ' on' : ''}`} disabled={locked} onClick={() => setAmount(c)}>R{c}</button>
             ))}
           </div>
         </div>
@@ -140,8 +141,8 @@ export default function BetPanel({ engine, slot, index }) {
       </div>
       {b.last && (
         <p className={`last-result ${b.last.type}`}>
-          {b.last.type === 'win' && <>Won <strong>{money(b.last.amount)}</strong> at {b.last.at.toFixed(2)}×</>}
-          {b.last.type === 'loss' && <>Lost {money(b.last.amount)} at {b.last.at.toFixed(2)}×</>}
+          {b.last.type === 'win' && <>Won <strong>{rand(b.last.amount)}</strong> at {b.last.at.toFixed(2)}×</>}
+          {b.last.type === 'loss' && <>Lost {rand(b.last.amount)} at {b.last.at.toFixed(2)}×</>}
         </p>
       )}
     </section>

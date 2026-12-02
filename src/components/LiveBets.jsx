@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useEngine, money } from '../hooks';
+import { useEngine, rand } from '../hooks';
 
 function Avatar({ name, hue, you }) {
   return (
@@ -43,9 +43,9 @@ export default function LiveBets({ engine }) {
         <>
           <dl className="live-stats">
             <div><dt>Players</dt><dd>{s.bots.length + mine.length + done.length}</dd></div>
-            <div><dt>Staked</dt><dd>{money(staked)}</dd></div>
+            <div><dt>Staked</dt><dd>{rand(staked)}</dd></div>
             <div><dt>Cashed out</dt><dd>{cashedCount}</dd></div>
-            <div><dt>Paid out</dt><dd>{money(paid)}</dd></div>
+            <div><dt>Paid out</dt><dd>{rand(paid)}</dd></div>
           </dl>
           <div className="table-head" aria-hidden="true">
             <span>Player</span><span>Bet</span><span>At</span><span>Win</span>
@@ -54,7 +54,7 @@ export default function LiveBets({ engine }) {
             {mine.map(({ k, i, b }) => (
               <li key={'me' + k} className="row me">
                 <span className="who"><Avatar you /> You <small>bet {i + 1}</small></span>
-                <span>{money(b.stake)}</span>
+                <span>{rand(b.stake)}</span>
                 <span className="at">{b.status === 'pending' ? 'ready' : 'flying'}</span>
                 <span className="win">—</span>
               </li>
@@ -62,17 +62,17 @@ export default function LiveBets({ engine }) {
             {done.map((e) => (
               <li key={'done' + e.slot + e.time} className={`row me${e.win > 0 ? ' cashed' : ' lost'}`}>
                 <span className="who"><Avatar you /> You <small>bet {e.slot === 'A' ? 1 : 2}</small></span>
-                <span>{money(e.stake)}</span>
+                <span>{rand(e.stake)}</span>
                 <span className="at">{e.win > 0 ? `${e.at.toFixed(2)}×` : ''}</span>
-                <span className="win">{e.win > 0 ? money(e.win) : ''}</span>
+                <span className="win">{e.win > 0 ? rand(e.win) : ''}</span>
               </li>
             ))}
             {s.bots.map((bot) => (
               <li key={bot.id} className={`row${bot.cashedAt ? ' cashed' : ''}${s.phase === 'crashed' && !bot.cashedAt ? ' lost' : ''}`}>
                 <span className="who"><Avatar name={bot.name} hue={bot.hue} />{bot.name}</span>
-                <span>{money(bot.amount)}</span>
+                <span>{rand(bot.amount)}</span>
                 <span className="at">{bot.cashedAt ? `${bot.cashedAt.toFixed(2)}×` : ''}</span>
-                <span className="win">{bot.cashedAt ? money(bot.amount * bot.cashedAt) : ''}</span>
+                <span className="win">{bot.cashedAt ? rand(bot.amount * bot.cashedAt) : ''}</span>
               </li>
             ))}
           </ul>
@@ -94,9 +94,9 @@ export default function LiveBets({ engine }) {
               {s.myLog.map((e, i) => (
                 <li key={i} className={`row ${e.crashed ? 'lost' : 'cashed'}`}>
                   <span className="who">#{e.round} <small>bet {e.slot === 'A' ? 1 : 2}</small></span>
-                  <span>{money(e.stake)}</span>
+                  <span>{rand(e.stake)}</span>
                   <span className="at">{e.at.toFixed(2)}×</span>
-                  <span className="win">{e.crashed ? `−${money(e.stake)}` : `+${money(e.win - e.stake)}`}</span>
+                  <span className="win">{e.crashed ? `−${rand(e.stake)}` : `+${rand(e.win - e.stake)}`}</span>
                 </li>
               ))}
             </ul>

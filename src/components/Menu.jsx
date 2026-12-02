@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useEngine, useMuted, useMusic, useVolume, useBalance, money } from '../hooks';
+import { useEngine, useMuted, useMusic, useVolume, useBalance, money, rand } from '../hooks';
 import { sound, unlockAudio } from '../engine/sound';
 import { wallet } from '../engine/wallet';
 import { timeFor } from '../engine/engine';
@@ -149,9 +149,9 @@ export default function Menu({ engine, open, onClose }) {
               <dl className="rules">
                 <div><dt>Return to player</dt><dd>{RTP}</dd></div>
                 <div><dt>Highest multiplier</dt><dd>{money(MAX_MULT)}×</dd></div>
-                <div><dt>Minimum bet</dt><dd>{money(L.minBet)}</dd></div>
-                <div><dt>Maximum bet</dt><dd>{money(L.maxBet)}</dd></div>
-                <div><dt>Maximum win per round</dt><dd>{money(L.maxWin)}</dd></div>
+                <div><dt>Minimum bet</dt><dd>{rand(L.minBet)}</dd></div>
+                <div><dt>Maximum bet</dt><dd>{rand(L.maxBet)}</dd></div>
+                <div><dt>Maximum win per round</dt><dd>{rand(L.maxWin)}</dd></div>
                 <div><dt>Bets per round</dt><dd>{L.slots}</dd></div>
                 <div><dt>Auto cash-out range</dt><dd>{L.minAutoCashOut.toFixed(2)}× – {money(MAX_MULT)}×</dd></div>
                 <div><dt>Betting window</dt><dd>{L.betSeconds} seconds</dd></div>
@@ -208,7 +208,7 @@ export default function Menu({ engine, open, onClose }) {
                 <input type="range" min="0" max="100" value={Math.round(volume * 100)} onChange={(e) => { unlockAudio(); sound.setVolume(Number(e.target.value) / 100); }} />
               </label>
               <div className="menu-row">
-                <span><strong>Balance</strong><small>{balance === null ? '—' : money(balance)}{wallet.currency() ? ` ${wallet.currency()}` : ''}</small></span>
+                <span><strong>Balance</strong><small>{balance === null ? '—' : rand(balance)}{wallet.currency() ? ` ${wallet.currency()}` : ''}</small></span>
               </div>
               <p className="menu-note">Animations calm down automatically if your device is set to reduce motion.</p>
             </div>
